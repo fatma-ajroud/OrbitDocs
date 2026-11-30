@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OrbitDocs: ask the CubeSat documents</title>
+  <meta name="description" content="OrbitDocs answers questions about CubeSat documents, in English or another language, and points to the pages the answer came from.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#04060b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 27 9.5v13L16 29 5 22.5v-13z' fill='%232a62f2'/%3E%3Cpath d='M16 3 27 9.5 16 16 5 9.5z' fill='%237aa2ff'/%3E%3Cpath d='M16 16v13L5 22.5v-13z' fill='%231a3ea8'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="sky" aria-hidden="true"></div>
+  <canvas id="stage" aria-hidden="true"></canvas>
+
+  <header class="bar" id="bar">
+    <a class="brand" href="#top" aria-label="OrbitDocs, back to the top">
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" focusable="false">
+        <path d="M16 3 27 9.5v13L16 29 5 22.5v-13z" fill="#2a62f2"/>
+        <path d="M16 3 27 9.5 16 16 5 9.5z" fill="#7aa2ff"/>
+        <path d="M16 16v13L5 22.5v-13z" fill="#1a3ea8"/>
+      </svg>
+      <span>OrbitDocs</span>
+    </a>
+    <nav aria-label="Page sections">
+      <a href="#anatomy">Anatomy</a>
+      <a href="#how">How it works</a>
+      <a href="#library">Library</a>
+      <button class="btn btn--small" type="button" data-soon>Ask a question</button>
+    </nav>
+  </header>
+
+  <nav class="dots" id="dots" aria-label="Sections">
+    <a href="#top" aria-label="Top"></a>
+    <a href="#anatomy" aria-label="Anatomy of a CubeSat"></a>
+    <a href="#how" aria-label="How it works"></a>
+    <a href="#library" aria-label="Library"></a>
+  </nav>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <h1 id="hero-title">Ask the<br>CubeSat<br>documents.</h1>
+      <p class="lede">Ask in English or another language. Every answer points to the pages it came from, or tells you the documents don't cover it.</p>
+      <div class="cta">
+        <button class="btn" type="button" data-soon>Ask a question</button>
+        <a class="textlink" href="#anatomy">Take a CubeSat apart</a>
+      </div>
+    </section>
+
+    <section class="anatomy" id="anatomy" aria-labelledby="anatomy-title">
+      <div class="stage" id="anatomy-stage">
+        <header class="stage-head">
+          <h2 id="anatomy-title">Take a 1U CubeSat apart</h2>
+          <p>A 1U CubeSat is a 10 cm cube with a mass of up to 2 kg. Every part below is tied to the sentence in the specification that governs it.</p>
+          <cite>CubeSat Design Specification (CDS) Rev. 14.1, pp. 7, 12</cite>
+        </header>
+
+        <ul class="callouts">
+          <li class="callout" data-part="switch" data-side="right" data-start="0.16" style="--row: 3">
+            <h3>Deployment switch</h3>
+            <p>At least one switch must stay pressed while the satellite sits in the dispenser. While it is pressed, the power system is disconnected from everything that draws power.</p>
+            <cite>CDS Rev. 14.1, p. 14, req. 2.3.2</cite>
+          </li>
+          <li class="callout" data-part="rbf" data-side="right" data-start="0.24" style="--row: 2">
+            <h3>Remove-before-flight pin</h3>
+            <p>Inserting the pin cuts all power. Fully inserted, it may stick out no more than 6.5 mm from the rail surface.</p>
+            <cite>CDS Rev. 14.1, p. 14, req. 2.3.5</cite>
+          </li>
+          <li class="callout" data-part="panels" data-side="right" data-start="0.48" style="--row: 1">
+            <h3>Solar panels and deployables</h3>
+            <p>Anything that unfolds, such as an antenna, a boom or a panel, must wait at least 30 minutes after leaving the dispenser. The satellite holds it stowed, not the dispenser.</p>
+            <cite>CDS Rev. 14.1, pp. 11 and 15, reqs. 2.2.4, 2.4.4</cite>
+          </li>
+          <li class="callout" data-part="stack" data-side="left" data-start="0.32" style="--row: 2">
+            <h3>Electronics stack</h3>
+            <p>The satellite needs at least three independent RF inhibits, so its radio cannot transmit by accident.</p>
+            <cite>CDS Rev. 14.1, p. 14, req. 2.3.7</cite>
+          </li>
+          <li class="callout" data-part="battery" data-side="left" data-start="0.4" style="--row: 3">
+            <h3>Battery</h3>
+            <p>Charging and discharging need circuit protection, so the cells cannot drift out of balance.</p>
+            <cite>CDS Rev. 14.1, p. 14, req. 2.3.6</cite>
+          </li>
+          <li class="callout" data-part="rails" data-side="left" data-start="0.56" style="--row: 1">
+            <h3>Rails</h3>
+            <p>Rails must be at least 8.5 mm wide and should have a surface roughness under 1.6 µm. Aluminum surfaces that touch the dispenser must be hard anodized.</p>
+            <cite>CDS Rev. 14.1, pp. 11–13, reqs. 2.2.5, 2.2.6, 2.2.13</cite>
+          </li>
+        </ul>
+
+        <svg class="leaders" id="leaders" aria-hidden="true" focusable="false"></svg>
+        <p class="hint" id="hint" aria-hidden="true">Scroll to take it apart</p>
+      </div>
+    </section>
+
+    <section class="how" id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <h2 id="how-title">How a question becomes a cited answer</h2>
+        <p class="note">This is the design the question page will follow. None of it is running yet.</p>
+        <ol class="steps">
+          <li>
+            <h3>Ask in your language</h3>
+            <p>Type the question in English or another language. The documents are in English; your question doesn't have to be.</p>
+          </li>
+          <li>
+            <h3>Find the passages</h3>
+            <p>The question is matched against 1,268 passages and figures from the eight documents, and the closest ones are ranked again.</p>
+          </li>
+          <li>
+            <h3>Check the evidence</h3>
+            <p>If the best passages don't support an answer, OrbitDocs says so instead of guessing.</p>
+          </li>
+          <li>
+            <h3>Read the answer, open the page</h3>
+            <p>The answer comes back in your language with page citations, and the cited text is highlighted in the PDF.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="library" id="library" aria-labelledby="library-title">
+      <div class="wrap">
+        <h2 id="library-title">Eight documents, 1,268 searchable passages</h2>
+        <div class="table-scroll">
+          <table>
+            <caption class="sr">Documents in the library, with the number of text passages and figures taken from each</caption>
+            <thead>
+              <tr>
+                <th scope="col">Document</th>
+                <th scope="col">What it is for</th>
+                <th scope="col" class="num">Text passages</th>
+                <th scope="col" class="num">Figures</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">CubeSat Design Specification Rev. 14.1</th><td>The rules: exact numbers and “shall” clauses</td><td class="num">32</td><td class="num">11</td></tr>
+              <tr><th scope="row">NASA CubeSat 101</th><td>How a mission goes from proposal to launch</td><td class="num">165</td><td class="num">14</td></tr>
+              <tr><th scope="row">State-of-the-Art Small Spacecraft Technology (May 2026)</th><td>A survey of subsystems, vendors and tables</td><td class="num">797</td><td class="num">161</td></tr>
+              <tr><th scope="row">LSP-REQ-317.01 Rev B</th><td>NASA Launch Services Program requirements for CubeSats and dispensers</td><td class="num">18</td><td class="num">1</td></tr>
+              <tr><th scope="row">CSLI Proposer's Guide (Aug 2023)</th><td>How to write a proposal, and what reviewers penalize</td><td class="num">17</td><td class="num">0</td></tr>
+              <tr><th scope="row">CubeSat Information and Lessons Learned (Aug 2023)</th><td>Advice from past teams</td><td class="num">9</td><td class="num">0</td></tr>
+              <tr><th scope="row">GSFC-HDBK-8007 Mission Success Handbook</th><td>How much testing and assurance a CubeSat mission needs</td><td class="num">37</td><td class="num">0</td></tr>
+              <tr><th scope="row">JSpOC Recommendations for Optimal CubeSat Operations (2015)</th><td>What the tracking center needs from operators</td><td class="num">6</td><td class="num">0</td></tr>
+            </tbody>
+            <tfoot>
+              <tr><th scope="row" colspan="2">Total</th><td class="num">1,081</td><td class="num">187</td></tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="note">Counts come from the last corpus ingest of the earlier prototype, run on 10 November 2026.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <p><strong>OrbitDocs</strong> is a work in progress. So far only this landing page exists; the question page is not built yet.</p>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/landing.js"></script>
+</body>
+</html>
