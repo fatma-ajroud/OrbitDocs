@@ -11,6 +11,8 @@ requires-python = ">=3.11"
 dependencies = [
     "pymupdf>=1.28,<2",
     "typer>=0.12",
+    "sentence-transformers>=3",
+    "qdrant-client>=1.9",
 ]
 
 [project.scripts]
@@ -58,3 +60,8 @@ follow_imports_for_stubs = true
 [[tool.mypy.overrides]]
 module = ["numpy", "numpy.*"]
 follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+# Imported only when the real embedder is first used, so it need not be installed to type-check.
+module = ["sentence_transformers", "sentence_transformers.*"]
+ignore_missing_imports = true

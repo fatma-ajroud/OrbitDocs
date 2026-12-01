@@ -90,9 +90,9 @@ def make_project(
 ) -> Settings:
     """A project folder with a manifest and one PDF per document. A page list is drawn as a
     PDF, a string becomes a file that is not a PDF, None leaves the file out."""
-    (root / "config").mkdir()
+    (root / "config").mkdir(exist_ok=True)
     raw = root / "data" / "raw"
-    raw.mkdir(parents=True)
+    raw.mkdir(parents=True, exist_ok=True)
     manifest = ""
     for doc_id, content in documents.items():
         if isinstance(content, str):
