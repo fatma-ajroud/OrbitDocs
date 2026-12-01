@@ -8,7 +8,9 @@ dynamic = ["version"]
 description = "A small multilingual RAG assistant over CubeSat documents, with page citations and PDF highlighting."
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "pymupdf>=1.28,<2",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -40,3 +42,11 @@ python_version = "3.11"
 files = ["src"]
 disallow_untyped_defs = true
 warn_unused_ignores = true
+follow_imports_for_stubs = true
+
+# PyMuPDF's type hints mention numpy, and recent numpy stubs use syntax newer than the Python
+# version checked above. mypy does not need numpy's stubs, so it skips them
+# (follow_imports_for_stubs above makes that apply to stub files too).
+[[tool.mypy.overrides]]
+module = ["numpy", "numpy.*"]
+follow_imports = "skip"
