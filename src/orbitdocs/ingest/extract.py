@@ -18,6 +18,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
+from unicodedata import category
 
 import pymupdf
 
@@ -133,7 +134,9 @@ def _read_page(page: pymupdf.Page) -> _RawPage:
 
 def _make_line(raw: dict[str, Any]) -> _Line | None:
     spans = raw["spans"]
-    text = " ".join("".join(span["text"] for span in spans).split())
+    raw_text = "".join(span["text"] for span in spans)
+    # Some PDFs carry control characters (a BEL where a tab or a soft hyphen was); drop them.
+    text = " ".join("".join(c for c in raw_text if c.isspace() or category(c) != "Cc").split())
     if not text:
         return None
     main = max(spans, key=lambda span: len(span["text"]))  # the style most of the line uses

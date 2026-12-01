@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from conftest import MakePdf, PageSpec
-from orbitdocs.ingest.extract import ExtractionError, extract_document
+from orbitdocs.ingest.extract import ExtractionError, _make_line, extract_document
 from orbitdocs.types import DocumentSpec
 
 
@@ -160,3 +160,13 @@ def test_not_a_pdf_raises(tmp_path: Path) -> None:
 def test_missing_file_raises(tmp_path: Path) -> None:
     with pytest.raises(ExtractionError, match="nope.pdf"):
         extract_document(tmp_path / "nope.pdf", spec_for())
+
+
+def test_control_characters_are_removed_from_a_line() -> None:
+    raw = {
+        "bbox": (0, 0, 10, 10),
+        "spans": [{"text": "2.10 \x07Ground Station", "size": 12, "flags": 0, "font": "F"}],
+    }
+    line = _make_line(raw)
+    assert line is not None
+    assert line.text == "2.10 Ground Station"

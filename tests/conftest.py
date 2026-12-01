@@ -8,6 +8,8 @@ from pathlib import Path
 import pymupdf
 import pytest
 
+from orbitdocs.settings import Settings
+
 PAGE_WIDTH, PAGE_HEIGHT = 595, 842  # A4 in points
 
 
@@ -78,3 +80,28 @@ def make_pdf() -> MakePdf:
         return path
 
     return build
+
+
+PARAGRAPH = "The structure must withstand the loads of launch and survive deployment into orbit."
+
+
+def make_project(
+    root: Path, make_pdf: MakePdf, documents: dict[str, list[PageSpec] | str | None]
+) -> Settings:
+    """A project folder with a manifest and one PDF per document. A page list is drawn as a
+    PDF, a string becomes a file that is not a PDF, None leaves the file out."""
+    (root / "config").mkdir()
+    raw = root / "data" / "raw"
+    raw.mkdir(parents=True)
+    manifest = ""
+    for doc_id, content in documents.items():
+        if isinstance(content, str):
+            (raw / f"{doc_id}.pdf").write_text(content, encoding="utf-8")
+        elif content is not None:
+            make_pdf(raw / f"{doc_id}.pdf", content)
+        manifest += (
+            f'[[documents]]\nid = "{doc_id}"\ntitle = "Doc {doc_id}"\n'
+            f'short_title = "{doc_id}"\nfile = "{doc_id}.pdf"\n\n'
+        )
+    (root / "config" / "corpus.toml").write_text(manifest, encoding="utf-8")
+    return Settings.from_env({"ORBITDOCS_ROOT": str(root)})
