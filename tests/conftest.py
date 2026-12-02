@@ -1,13 +1,17 @@
 """Shared test helpers. `make_pdf` draws small, fully known PDFs so extraction can be tested
 against exact expectations instead of against a real document that may change."""
 
-from collections.abc import Callable, Sequence
+import threading
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import pymupdf
 import pytest
+from typer.testing import CliRunner
 
+from fakes import FakeModelServer
+from orbitdocs.cli import app
 from orbitdocs.settings import Settings
 
 PAGE_WIDTH, PAGE_HEIGHT = 595, 842  # A4 in points
@@ -105,3 +109,55 @@ def make_project(
         )
     (root / "config" / "corpus.toml").write_text(manifest, encoding="utf-8")
     return Settings.from_env({"ORBITDOCS_ROOT": str(root)})
+
+
+@pytest.fixture
+def server() -> Iterator[FakeModelServer]:
+    srv = FakeModelServer()
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    yield srv
+    srv.shutdown()
+    srv.server_close()
+
+
+runner = CliRunner()
+
+
+def invoke(  # noqa: ANN201
+    root: Path,
+    *args: str,
+    embedder: str = "hashing-256",
+    reranker: str = "lexical",
+    env: dict[str, str] | None = None,
+):
+    variables = {
+        "ORBITDOCS_ROOT": str(root),
+        "ORBITDOCS_EMBEDDER": embedder,
+        "ORBITDOCS_RERANKER": reranker,
+        **(env or {}),
+    }
+    return runner.invoke(app, list(args), env=variables)
+
+
+MASS = (
+    "The maximum mass of a 1U CubeSat is 2 kg, and the mass must be measured before it is "
+    "handed over for integration."
+)
+RADIO = "Radio licensing is the responsibility of the developer and must be requested early."
+
+
+def built_project(tmp_path: Path, make_pdf: MakePdf) -> None:
+    make_project(
+        tmp_path,
+        make_pdf,
+        {"alpha": [PageSpec(paragraphs=[MASS])], "beta": [PageSpec(paragraphs=[RADIO])]},
+    )
+    manifest = tmp_path / "config" / "corpus.toml"
+    text = manifest.read_text("utf-8").replace(
+        'short_title = "alpha"', 'short_title = "Alpha Guide"'
+    )
+    manifest.write_text(
+        text.replace('short_title = "beta"', 'short_title = "Beta Manual"'), "utf-8"
+    )
+    assert invoke(tmp_path, "build").exit_code == 0

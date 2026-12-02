@@ -5,26 +5,12 @@ import sys
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
 
-from conftest import PARAGRAPH, MakePdf, PageSpec, make_project
-from orbitdocs.cli import app, format_search
+from conftest import MASS, PARAGRAPH, MakePdf, PageSpec, built_project, invoke, make_project
+from orbitdocs.cli import format_search
 from orbitdocs.retrieve import RetrievalResult
 from orbitdocs.store import VectorStore
 from orbitdocs.types import Chunk, Hit
-
-runner = CliRunner()
-
-
-def invoke(  # noqa: ANN201
-    root: Path, *args: str, embedder: str = "hashing-256", reranker: str = "lexical"
-):
-    env = {
-        "ORBITDOCS_ROOT": str(root),
-        "ORBITDOCS_EMBEDDER": embedder,
-        "ORBITDOCS_RERANKER": reranker,
-    }
-    return runner.invoke(app, list(args), env=env)
 
 
 def test_build_skip_index_prints_the_table_and_writes_the_report(
@@ -173,34 +159,11 @@ def test_a_missing_embedding_library_says_how_to_install_it(
     assert "pip install sentence-transformers" in outcome.output
 
 
-MASS = (
-    "The maximum mass of a 1U CubeSat is 2 kg, and the mass must be measured before it is "
-    "handed over for integration."
-)
-RADIO = "Radio licensing is the responsibility of the developer and must be requested early."
-
-
-def built_project(tmp_path: Path, make_pdf: MakePdf) -> None:
-    make_project(
-        tmp_path,
-        make_pdf,
-        {"alpha": [PageSpec(paragraphs=[MASS])], "beta": [PageSpec(paragraphs=[RADIO])]},
-    )
-    manifest = tmp_path / "config" / "corpus.toml"
-    text = manifest.read_text("utf-8").replace(
-        'short_title = "alpha"', 'short_title = "Alpha Guide"'
-    )
-    manifest.write_text(
-        text.replace('short_title = "beta"', 'short_title = "Beta Manual"'), "utf-8"
-    )
-    assert invoke(tmp_path, "build").exit_code == 0
-
-
 def result_rows(output: str) -> list[str]:
     """The lines of a `search` table below its header and rule."""
     lines = [line for line in output.splitlines() if line.strip()]
     start = next(i for i, line in enumerate(lines) if line.startswith("rank"))
-    return lines[start + 2 :]
+    return [line for line in lines[start + 2 :] if not line.startswith(("time:", "run "))]
 
 
 def test_search_lists_the_best_passages_with_title_page_and_scores(

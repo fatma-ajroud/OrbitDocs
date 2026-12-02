@@ -3,7 +3,12 @@ from the passages they cite."""
 
 import pytest
 
-from orbitdocs.generate.check import check_answer, extract_numbers, normalise_digits
+from orbitdocs.generate.check import (
+    check_answer,
+    extract_markers,
+    extract_numbers,
+    normalise_digits,
+)
 from orbitdocs.types import Chunk, DocumentSpec, Hit
 
 DOCS = {
@@ -172,3 +177,11 @@ def test_only_markers_from_one_to_the_number_of_passages_are_valid() -> None:
 
 def test_a_line_with_no_words_is_not_a_sentence() -> None:
     assert check_answer("- Up to 2 kg [C1]\n---\n*", HITS, DOCS) == []
+
+
+def test_markers_come_back_in_order_of_first_use_without_repeats() -> None:
+    assert extract_markers("A [C2]. B [C1][C2]. C [C10]. D [C1].") == [2, 1, 10]
+
+
+def test_text_without_markers_has_none() -> None:
+    assert extract_markers("No citations here, only [NONE] and [C] and C3.") == []

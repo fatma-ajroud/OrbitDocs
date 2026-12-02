@@ -20,6 +20,10 @@ class LLMUnavailable(Exception):
     The message says what to do about it."""
 
 
+class ModelNotPulled(LLMUnavailable):
+    """The server answers, but it has no model of the configured name."""
+
+
 class ReplyError(Exception):
     """The model answered, but not in the requested shape."""
 
@@ -82,6 +86,8 @@ def parse_reply(raw: str) -> Reply:
 
 
 class LLMClient(Protocol):
+    last_usage: Usage | None  # token counts of the latest call, when the server reports them
+
     def complete(self, messages: Sequence[dict[str, str]], json_mode: bool = False) -> str:
         """The text of the model's reply. `json_mode` asks the server to produce valid JSON."""
         ...
@@ -128,7 +134,7 @@ class OpenAICompatClient:
                 f"cannot reach the model server at {self.base_url}: start it (`ollama serve`)"
             ) from exc
         except openai.NotFoundError as exc:
-            raise LLMUnavailable(
+            raise ModelNotPulled(
                 f"the server has no model called {self.model!r}: run `ollama pull {self.model}`"
             ) from exc
         except openai.APIStatusError as exc:

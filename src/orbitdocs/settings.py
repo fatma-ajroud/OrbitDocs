@@ -44,6 +44,8 @@ class Settings:
     # How many tokens the model server reads at once (Ollama's own default is 4096 without a
     # GPU). The prompt is cut to fit; raise this only if the server was set up to match.
     llm_context_tokens: int = 4096
+    # Seconds to wait for one model reply. A full prompt on a CPU can take minutes.
+    llm_timeout_s: float = 300.0
     # The web server listens on this computer only unless changed.
     host: str = "127.0.0.1"
     port: int = 8000
@@ -57,6 +59,8 @@ class Settings:
             raise ValueError(
                 f"{_env_name('llm_context_tokens')} must be at least {MIN_CONTEXT_TOKENS}"
             )
+        if self.llm_timeout_s <= 0:
+            raise ValueError(f"{_env_name('llm_timeout_s')} must be more than 0")
         if self.max_question_chars < 1:
             raise ValueError(f"{_env_name('max_question_chars')} must be at least 1")
         if self.chunk_overlap < 0 or self.chunk_overlap >= self.chunk_max_chars:

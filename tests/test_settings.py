@@ -27,6 +27,7 @@ def test_defaults() -> None:
     assert s.llm_api_key == "ollama"
     assert s.llm_model == "gemma3:4b"
     assert s.llm_context_tokens == 4096
+    assert s.llm_timeout_s == 300.0
     assert s.host == "127.0.0.1"
     assert s.port == 8000
     assert s.max_question_chars == 2000
@@ -109,6 +110,7 @@ def test_a_missing_dotenv_file_is_fine() -> None:
         ({"ORBITDOCS_CONTEXT_K": "30"}, "ORBITDOCS_CONTEXT_K"),
         ({"ORBITDOCS_SEARCH_K": "0"}, "ORBITDOCS_SEARCH_K"),
         ({"ORBITDOCS_LLM_CONTEXT_TOKENS": "1000"}, "ORBITDOCS_LLM_CONTEXT_TOKENS"),
+        ({"ORBITDOCS_LLM_TIMEOUT_S": "0"}, "ORBITDOCS_LLM_TIMEOUT_S"),
     ],
 )
 def test_inconsistent_values_are_rejected_with_the_variable_named(

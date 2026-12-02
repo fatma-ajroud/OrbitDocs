@@ -9,8 +9,9 @@ The reranker's top score also decides, later, whether there is enough evidence t
 """
 
 import re
+import time
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from orbitdocs.embed import Embedder, embedding_text
@@ -126,11 +127,13 @@ class RetrievalResult:
     """Both stages, so a bad answer can be traced to the stage that went wrong.
 
     `dense` is the vector search order with cosine scores; `reranked` is the kept chunks, best
-    first, with the reranker's scores.
+    first, with the reranker's scores. `timings` are seconds per stage ("embed", "search",
+    "rerank"); in a fresh process the first call includes loading each model.
     """
 
     dense: list[Hit]
     reranked: list[Hit]
+    timings: dict[str, float] = field(default_factory=dict)
 
 
 class Retriever:
@@ -164,10 +167,19 @@ class Retriever:
         if not question:
             raise ValueError("the question is empty")
         self._store.assert_compatible(self._embedder.name)
+        started = time.perf_counter()
         vector = self._embedder.embed([question])[0]
+        embedded = time.perf_counter()
         dense = self._store.search(vector, self._search_k, doc_ids)
+        searched = time.perf_counter()
         scores = self._reranker.score(question, [embedding_text(hit.chunk) for hit in dense])
+        reranked_at = time.perf_counter()
         # sorted() is stable: chunks with equal scores keep their vector-search order.
         ranked = sorted(zip(dense, scores, strict=True), key=lambda pair: pair[1], reverse=True)
         reranked = [Hit(hit.chunk, score) for hit, score in ranked[: self._context_k]]
-        return RetrievalResult(dense, reranked)
+        timings = {
+            "embed": embedded - started,
+            "search": searched - embedded,
+            "rerank": reranked_at - searched,
+        }
+        return RetrievalResult(dense, reranked, timings)

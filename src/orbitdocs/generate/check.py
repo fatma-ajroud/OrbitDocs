@@ -116,6 +116,15 @@ def _sentences(answer: str) -> list[str]:
     return pieces
 
 
+def extract_markers(answer: str) -> list[int]:
+    """The passage numbers cited in `answer` (`[C2]` gives 2), in order of first use."""
+    seen: list[int] = []
+    for number in _MARKER.findall(answer):
+        if int(number) not in seen:
+            seen.append(int(number))
+    return seen
+
+
 def _number_order(number: str) -> list[int]:
     return [int(part) if part.isdigit() else 0 for part in number.split(".")]
 

@@ -1,6 +1,7 @@
 """Retrieval: vector search, then rerank, with a stand-in embedder and reranker."""
 
 import sys
+import time
 from collections.abc import Sequence
 
 import pytest
@@ -207,3 +208,28 @@ def test_the_cross_encoder_is_not_loaded_until_it_is_used(monkeypatch: pytest.Mo
     assert reranker.score("question", []) == []  # and neither may scoring nothing
     with pytest.raises(RuntimeError, match="transformers"):
         reranker.score("question", ["a passage"])
+
+
+def test_the_detailed_result_reports_how_long_each_stage_took() -> None:
+    result = retriever().retrieve_detailed(QUESTION)
+    assert set(result.timings) == {"embed", "search", "rerank"}
+    assert all(seconds >= 0.0 for seconds in result.timings.values())
+
+
+class _SlowEmbedder(HashingEmbedder):
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        time.sleep(0.05)
+        return super().embed(texts)
+
+
+class _SlowReranker(LexicalReranker):
+    def score(self, query: str, passages: Sequence[str]) -> list[float]:
+        time.sleep(0.05)
+        return super().score(query, passages)
+
+
+def test_each_stage_is_timed_on_its_own() -> None:
+    slow = Retriever(_SlowEmbedder(), indexed_store(), _SlowReranker(), search_k=6, context_k=3)
+    timings = slow.retrieve_detailed(QUESTION).timings
+    assert timings["embed"] >= 0.05 and timings["rerank"] >= 0.05
+    assert timings["search"] < 0.04  # the vector search is not charged for the stages around it
