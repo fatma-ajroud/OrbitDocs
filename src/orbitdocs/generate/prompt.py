@@ -45,7 +45,11 @@ ABSTAIN_FALLBACK = "The documents do not contain an answer to this question."
 # How much of the model's reading window the prompt may fill. Judgement calls, not measured:
 # a safe low estimate of characters per token (tables, numbers and non-Latin scripts take more
 # tokens per character than plain English), and room kept free for the model's answer.
-CHARS_PER_TOKEN = 2.5
+# Measured on 2 Dec with gemma3:4b through Ollama: 2.30 characters per token on English technical
+# text full of numbers and units. 2.0 leaves about 12% of room for denser text (tables, symbols);
+# French, German and Spanish pages are unmeasured. The opt-in test in tests/test_ollama_real.py
+# re-measures this for whichever model is configured.
+CHARS_PER_TOKEN = 2.0
 ANSWER_TOKENS = 600
 _FRAMING_CHARS = 120  # the block tags and the word "Question"
 

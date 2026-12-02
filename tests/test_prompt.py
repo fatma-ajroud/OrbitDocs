@@ -142,3 +142,15 @@ def test_a_passage_that_does_not_fit_stops_the_list_instead_of_being_skipped() -
     # Ranks matter: the model must not get passage 3 while passage 2 was left out.
     first, huge, small = big(1), hit("cds", 2, "x" * 6000), hit("cds", 3, "tiny")
     assert fit_hits("q", [first, huge, small], DOCS, context_tokens=4096) == [first]
+
+
+def test_a_full_prompt_stays_inside_the_window_at_the_measured_characters_per_token() -> None:
+    # 2.30 characters per token is what gemma3:4b gave on 2 Dec (tests/test_ollama_real.py
+    # measures it again); a prompt cut to the budget must still leave room for the answer.
+    measured = 2.30
+    question = "What is the maximum mass of a 1U CubeSat?"
+    hits = [hit("cds", page, "x" * 1400) for page in range(1, 40)]
+    kept = fit_hits(question, hits, DOCS, 4096)
+    messages = build_messages(question, kept, DOCS)
+    characters = sum(len(message["content"]) for message in messages)
+    assert characters / measured + 600 <= 4096
