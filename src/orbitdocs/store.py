@@ -6,6 +6,7 @@ search with a different model is refused instead of returning meaningless neighb
 """
 
 import hashlib
+import shutil
 import uuid
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass
@@ -25,7 +26,12 @@ class IndexMismatchError(Exception):
 
 
 class IndexLockedError(Exception):
-    """Another process has the index folder open (local mode allows one at a time)."""
+    """The index folder cannot be used: another process has it open (local mode allows one at a
+    time), or it cannot be cleared for a rebuild."""
+
+
+# What Qdrant's local mode writes into its folder; anything else means this is not an index.
+_QDRANT_FILES = {"meta.json", ".lock", "collection"}
 
 
 def fingerprint(chunks: Sequence[Chunk]) -> str:
@@ -51,22 +57,46 @@ class VectorStore:
     def __init__(self, path: Path | None, collection: str = "orbitdocs") -> None:
         self._collection = collection
         self._meta_collection = f"{collection}_meta"
+        self._path = path
+        self._client = self._open()
+
+    def _open(self) -> QdrantClient:
         try:
-            self._client = QdrantClient(path=str(path)) if path else QdrantClient(":memory:")
+            return QdrantClient(path=str(self._path)) if self._path else QdrantClient(":memory:")
         except RuntimeError as error:
             if "already accessed" in str(error):
                 raise IndexLockedError(
-                    f"{path} is in use by another orbitdocs process. Stop it (the web app, or "
-                    "another command) and try again."
+                    f"{self._path} is in use by another orbitdocs process. Stop it (the web app, "
+                    "or another command) and try again."
                 ) from error
             raise
 
     def recreate(self, dim: int) -> None:
         """Delete everything and start an empty index for vectors of `dim` numbers."""
-        for name in (self._collection, self._meta_collection):
-            if self._client.collection_exists(name):
-                self._client.delete_collection(name)
+        if self._path is None:
+            for name in (self._collection, self._meta_collection):
+                if self._client.collection_exists(name):
+                    self._client.delete_collection(name)
+        else:
+            self._clear_folder(self._path)
         self._create(dim)
+
+    def _clear_folder(self, path: Path) -> None:
+        # Qdrant's own delete_collection leaves the files in place when it cannot remove them
+        # (Windows keeps a file locked while it is open) and then loads the old points back. So
+        # the client is closed first and the folder removed here, where a failure is loud.
+        if {entry.name for entry in path.iterdir()} - _QDRANT_FILES:
+            raise IndexLockedError(
+                f"{path} holds files that are not part of an index, so it will not be cleared."
+            )
+        self._client.close()
+        try:
+            shutil.rmtree(path)
+        except OSError as error:
+            raise IndexLockedError(
+                f"Could not clear {path} ({error}). Close anything that is using it and try again."
+            ) from error
+        self._client = self._open()
 
     def index(
         self, chunks: Sequence[Chunk], vectors: Sequence[Sequence[float]], meta: IndexMeta

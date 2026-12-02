@@ -158,3 +158,25 @@ def test_a_folder_in_use_by_another_process_is_reported_clearly(tmp_path: Path) 
     with pytest.raises(IndexLockedError, match="another"):
         VectorStore(tmp_path / "index")
     first.close()
+
+
+def test_recreate_on_a_folder_store_leaves_nothing_behind(tmp_path: Path) -> None:
+    store = indexed(VectorStore(tmp_path / "index"))
+    store.recreate(EMBEDDER.dim)
+    assert store.count() == 0
+    assert store.read_meta() is None
+    store.close()
+    reopened = VectorStore(tmp_path / "index")  # nothing comes back after a reopen either
+    assert reopened.count() == 0
+    reopened.close()
+
+
+def test_recreate_refuses_to_clear_a_folder_that_holds_other_files(tmp_path: Path) -> None:
+    folder = tmp_path / "notes"
+    folder.mkdir()
+    (folder / "keep.txt").write_text("not an index", encoding="utf-8")
+    store = VectorStore(folder)
+    with pytest.raises(IndexLockedError, match="not part of an index"):
+        store.recreate(EMBEDDER.dim)
+    store.close()
+    assert (folder / "keep.txt").read_text(encoding="utf-8") == "not an index"
