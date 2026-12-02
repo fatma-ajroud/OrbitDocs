@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any, Self
 
 _PREFIX = "ORBITDOCS_"
+# Room for the fixed instructions, one passage and a short answer; smaller cannot work.
+MIN_CONTEXT_TOKENS = 2048
 
 
 def _env_name(field_name: str) -> str:
@@ -37,8 +39,11 @@ class Settings:
     chunk_overlap: int = 150
     # The model that writes the answer: any server that speaks the OpenAI chat API (Ollama here).
     llm_base_url: str = "http://localhost:11434/v1"
-    llm_model: str = "qwen3"  # placeholder until the computer's hardware is known
+    llm_model: str = "gemma3:4b"  # 3.3 GB, runs on this computer's CPU; chosen on 2 Dec
     llm_api_key: str = "ollama"  # Ollama ignores it, the client library requires one
+    # How many tokens the model server reads at once (Ollama's own default is 4096 without a
+    # GPU). The prompt is cut to fit; raise this only if the server was set up to match.
+    llm_context_tokens: int = 4096
     # The web server listens on this computer only unless changed.
     host: str = "127.0.0.1"
     port: int = 8000
@@ -48,6 +53,10 @@ class Settings:
         for name in ("search_k", "context_k", "chunk_max_chars", "chunk_min_chars"):
             if getattr(self, name) < 1:
                 raise ValueError(f"{_env_name(name)} must be at least 1")
+        if self.llm_context_tokens < MIN_CONTEXT_TOKENS:
+            raise ValueError(
+                f"{_env_name('llm_context_tokens')} must be at least {MIN_CONTEXT_TOKENS}"
+            )
         if self.max_question_chars < 1:
             raise ValueError(f"{_env_name('max_question_chars')} must be at least 1")
         if self.chunk_overlap < 0 or self.chunk_overlap >= self.chunk_max_chars:

@@ -25,7 +25,8 @@ def test_defaults() -> None:
     assert s.reranker == "bge-reranker-v2-m3"
     assert s.llm_base_url == "http://localhost:11434/v1"
     assert s.llm_api_key == "ollama"
-    assert s.llm_model == "qwen3"
+    assert s.llm_model == "gemma3:4b"
+    assert s.llm_context_tokens == 4096
     assert s.host == "127.0.0.1"
     assert s.port == 8000
     assert s.max_question_chars == 2000
@@ -107,6 +108,7 @@ def test_a_missing_dotenv_file_is_fine() -> None:
         ({"ORBITDOCS_CHUNK_MIN_CHARS": "2000"}, "ORBITDOCS_CHUNK_MIN_CHARS"),
         ({"ORBITDOCS_CONTEXT_K": "30"}, "ORBITDOCS_CONTEXT_K"),
         ({"ORBITDOCS_SEARCH_K": "0"}, "ORBITDOCS_SEARCH_K"),
+        ({"ORBITDOCS_LLM_CONTEXT_TOKENS": "1000"}, "ORBITDOCS_LLM_CONTEXT_TOKENS"),
     ],
 )
 def test_inconsistent_values_are_rejected_with_the_variable_named(
