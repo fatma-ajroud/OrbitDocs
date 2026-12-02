@@ -1,8 +1,9 @@
 """The `orbitdocs` command line."""
 
+import sys
 import time
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
@@ -31,9 +32,19 @@ def fail(message: str, code: int = 1) -> typer.Exit:
     return typer.Exit(code)
 
 
+def use_utf8_output(*streams: Any) -> None:
+    """Write UTF-8 to a pipe or file instead of the console's legacy code page (on Windows that
+    page turns an apostrophe into a block and fails on characters it lacks). A terminal keeps
+    its own encoding, which it displays correctly."""
+    for stream in streams or (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure") and not stream.isatty():
+            stream.reconfigure(encoding="utf-8")
+
+
 @app.callback()
 def main() -> None:
     """Ask questions of CubeSat PDFs."""
+    use_utf8_output()
 
 
 @app.command()

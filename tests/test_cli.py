@@ -309,3 +309,64 @@ def test_the_search_table_shows_where_each_passage_ranked_in_the_vector_search()
 
 def test_the_search_table_says_so_when_nothing_was_found() -> None:
     assert format_search(RetrievalResult([], []), {}) == "No passages found."
+
+
+def test_piped_output_is_utf8_whatever_the_console_code_page() -> None:
+    # On Windows a pipe gets the legacy code page, which turns an apostrophe into a block and
+    # crashes on characters it lacks. PYTHONIOENCODING=cp1252 gives Linux the same behaviour.
+    import os
+    import subprocess
+
+    code = (
+        "from orbitdocs.cli import use_utf8_output; use_utf8_output(); "
+        "print('d\\u00e9j\\u00e0 \\u0394')"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", "replace")
+    assert result.stdout.decode("utf-8").strip() == "déjà Δ"
+
+
+def test_a_terminal_keeps_its_own_encoding() -> None:
+    from orbitdocs.cli import use_utf8_output
+
+    class Terminal:
+        encoding = "cp437"
+        reconfigured = False
+
+        def isatty(self) -> bool:
+            return True
+
+        def reconfigure(self, **_: str) -> None:
+            self.reconfigured = True
+
+    terminal = Terminal()
+    use_utf8_output(terminal)
+    assert terminal.reconfigured is False
+
+
+def test_the_command_itself_switches_to_utf8_when_piped(tmp_path: Path, make_pdf: MakePdf) -> None:
+    import os
+    import subprocess
+
+    built_project(tmp_path, make_pdf)
+    env = {
+        **os.environ,
+        "PYTHONIOENCODING": "cp1252",
+        "ORBITDOCS_ROOT": str(tmp_path),
+        "ORBITDOCS_EMBEDDER": "hashing-256",
+        "ORBITDOCS_RERANKER": "lexical",
+    }
+    result = subprocess.run(
+        [sys.executable, "-c", "from orbitdocs.cli import app; app()", "search", "mass"]
+        + ["--doc", "déjà"],
+        capture_output=True,
+        env=env,
+        check=False,
+    )
+    assert result.returncode == 2
+    assert "déjà" in result.stderr.decode("utf-8")
