@@ -6,12 +6,19 @@ from typing import Annotated
 
 import typer
 
-from orbitdocs.corpus import ManifestError
+from orbitdocs.corpus import ManifestError, load_manifest
 from orbitdocs.embed import embedding_text, make_embedder
 from orbitdocs.ingest import ingest_corpus
 from orbitdocs.ingest.report import format_report, write_report
+from orbitdocs.retrieve import RetrievalResult, Retriever, make_reranker
 from orbitdocs.settings import Settings
-from orbitdocs.store import IndexLockedError, IndexMeta, VectorStore, fingerprint
+from orbitdocs.store import (
+    IndexLockedError,
+    IndexMeta,
+    IndexMismatchError,
+    VectorStore,
+    fingerprint,
+)
 
 app = typer.Typer(add_completion=False, no_args_is_help=True, help="Ask questions of CubeSat PDFs.")
 
@@ -87,10 +94,95 @@ def build(
                     bar.update(len(batch))
         except RuntimeError as error:  # e.g. the embedding library is not installed
             raise fail(str(error)) from error
-        store.recreate(embedder.dim)
+        try:
+            store.recreate(embedder.dim)
+        except IndexLockedError as error:
+            raise fail(str(error)) from error
         meta = IndexMeta(embedder.name, embedder.dim, fingerprint(chunks), len(chunks))
         store.index(chunks, vectors, meta)
     finally:
         store.close()
     elapsed = time.perf_counter() - started
     typer.echo(f"Indexed {len(chunks)} chunks with {embedder.name} in {elapsed:.0f} s.")
+
+
+PREVIEW_CHARS = 100
+TITLE_WIDTH = 24
+
+
+@app.command()
+def search(
+    question: Annotated[str, typer.Argument(help="The question, in any language.")],
+    doc: Annotated[
+        list[str] | None,
+        typer.Option("--doc", help="Search only this document id (repeatable)."),
+    ] = None,
+    top: Annotated[
+        int | None,
+        typer.Option(
+            "--top", min=1, help="How many passages to show (default: the context_k setting)."
+        ),
+    ] = None,
+) -> None:
+    """Find the passages that best match a question (no answer is written, no model is asked)."""
+    if not question.strip():
+        raise fail("the question is empty.", 2)
+    settings = Settings.from_env()
+    try:
+        titles = {spec.id: spec.short_title for spec in load_manifest(settings.corpus_path)}
+    except ManifestError as error:
+        raise fail(str(error)) from error
+    unknown = sorted(set(doc or []) - titles.keys())
+    if unknown:
+        raise fail(
+            f"unknown document id(s): {', '.join(map(repr, unknown))}. "
+            f"Choose from: {', '.join(titles)}.",
+            2,
+        )
+    try:
+        embedder = make_embedder(settings)
+        reranker = make_reranker(settings)
+    except ValueError as error:
+        raise fail(str(error), 2) from error
+    if not settings.index_dir.exists():  # opening it would create an empty one
+        raise fail("There is no index yet. Run `orbitdocs build` to create it.")
+    try:
+        store = VectorStore(settings.index_dir)
+    except IndexLockedError as error:
+        raise fail(str(error)) from error
+
+    shown = top or settings.context_k
+    retriever = Retriever(
+        embedder, store, reranker, search_k=max(settings.search_k, shown), context_k=shown
+    )
+    if embedder.name == "bge-m3" or reranker.name == "bge-reranker-v2-m3":
+        typer.echo("Loading the models: the first search takes a while.", err=True)
+    try:
+        result = retriever.retrieve_detailed(question, doc or None)
+    except (IndexMismatchError, RuntimeError) as error:
+        raise fail(str(error)) from error
+    finally:
+        store.close()
+    typer.echo(format_search(result, titles))
+
+
+def format_search(result: RetrievalResult, titles: dict[str, str]) -> str:
+    """A table of the reranked passages: where they are, and how each stage ranked them."""
+    if not result.reranked:
+        return "No passages found."
+    dense_rank = {hit.chunk.id: rank for rank, hit in enumerate(result.dense, start=1)}
+    head = (
+        f"{'rank':<5}{'document':<{TITLE_WIDTH + 2}}{'page':>4}  {'dense':>5}  {'rerank':>6}  "
+        "passage"
+    )
+    lines = [head, "-" * len(head)]
+    for rank, hit in enumerate(result.reranked, start=1):
+        chunk = hit.chunk
+        title = titles.get(chunk.doc_id, chunk.doc_id)[:TITLE_WIDTH]
+        text = " ".join(chunk.text.split())
+        preview = text if len(text) <= PREVIEW_CHARS else text[:PREVIEW_CHARS].rstrip() + "…"
+        lines.append(
+            f"{rank:<5}{title:<{TITLE_WIDTH + 2}}{chunk.page:>4}  {dense_rank[chunk.id]:>5}  "
+            f"{hit.score:>6.2f}  {preview}"
+        )
+    return "\n".join(lines)

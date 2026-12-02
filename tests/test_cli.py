@@ -8,14 +8,22 @@ import pytest
 from typer.testing import CliRunner
 
 from conftest import PARAGRAPH, MakePdf, PageSpec, make_project
-from orbitdocs.cli import app
+from orbitdocs.cli import app, format_search
+from orbitdocs.retrieve import RetrievalResult
 from orbitdocs.store import VectorStore
+from orbitdocs.types import Chunk, Hit
 
 runner = CliRunner()
 
 
-def invoke(root: Path, *args: str, embedder: str = "hashing-256"):  # noqa: ANN201
-    env = {"ORBITDOCS_ROOT": str(root), "ORBITDOCS_EMBEDDER": embedder}
+def invoke(  # noqa: ANN201
+    root: Path, *args: str, embedder: str = "hashing-256", reranker: str = "lexical"
+):
+    env = {
+        "ORBITDOCS_ROOT": str(root),
+        "ORBITDOCS_EMBEDDER": embedder,
+        "ORBITDOCS_RERANKER": reranker,
+    }
     return runner.invoke(app, list(args), env=env)
 
 
@@ -163,3 +171,141 @@ def test_a_missing_embedding_library_says_how_to_install_it(
     outcome = invoke(tmp_path, "build", embedder="bge-m3")
     assert outcome.exit_code == 1
     assert "pip install sentence-transformers" in outcome.output
+
+
+MASS = (
+    "The maximum mass of a 1U CubeSat is 2 kg, and the mass must be measured before it is "
+    "handed over for integration."
+)
+RADIO = "Radio licensing is the responsibility of the developer and must be requested early."
+
+
+def built_project(tmp_path: Path, make_pdf: MakePdf) -> None:
+    make_project(
+        tmp_path,
+        make_pdf,
+        {"alpha": [PageSpec(paragraphs=[MASS])], "beta": [PageSpec(paragraphs=[RADIO])]},
+    )
+    manifest = tmp_path / "config" / "corpus.toml"
+    text = manifest.read_text("utf-8").replace(
+        'short_title = "alpha"', 'short_title = "Alpha Guide"'
+    )
+    manifest.write_text(
+        text.replace('short_title = "beta"', 'short_title = "Beta Manual"'), "utf-8"
+    )
+    assert invoke(tmp_path, "build").exit_code == 0
+
+
+def result_rows(output: str) -> list[str]:
+    """The lines of a `search` table below its header and rule."""
+    lines = [line for line in output.splitlines() if line.strip()]
+    start = next(i for i, line in enumerate(lines) if line.startswith("rank"))
+    return lines[start + 2 :]
+
+
+def test_search_lists_the_best_passages_with_title_page_and_scores(
+    tmp_path: Path, make_pdf: MakePdf
+) -> None:
+    built_project(tmp_path, make_pdf)
+    outcome = invoke(tmp_path, "search", "maximum mass of a 1U CubeSat")
+    assert outcome.exit_code == 0, outcome.output
+    first, second = result_rows(outcome.output)
+    assert first.split()[:2] == ["1", "Alpha"]
+    assert "The maximum mass of a 1U CubeSat is 2 kg" in first
+    assert first.rstrip().endswith("…")  # the preview is cut at 100 characters
+    assert "Beta Manual" in second
+    header = outcome.output[outcome.output.index("rank") :].splitlines()[0]
+    assert header.split()[:6] == ["rank", "document", "page", "dense", "rerank", "passage"]
+
+
+def test_search_can_be_limited_to_chosen_documents(tmp_path: Path, make_pdf: MakePdf) -> None:
+    built_project(tmp_path, make_pdf)
+    outcome = invoke(tmp_path, "search", "maximum mass of a 1U CubeSat", "--doc", "beta")
+    assert outcome.exit_code == 0, outcome.output
+    (row,) = result_rows(outcome.output)
+    assert "Beta Manual" in row
+
+
+def test_search_top_limits_the_number_of_results(tmp_path: Path, make_pdf: MakePdf) -> None:
+    built_project(tmp_path, make_pdf)
+    outcome = invoke(tmp_path, "search", "maximum mass of a 1U CubeSat", "--top", "1")
+    assert len(result_rows(outcome.output)) == 1
+
+
+def test_search_with_an_unknown_document_is_a_usage_error(
+    tmp_path: Path, make_pdf: MakePdf
+) -> None:
+    built_project(tmp_path, make_pdf)
+    outcome = invoke(tmp_path, "search", "mass", "--doc", "nope")
+    assert outcome.exit_code == 2
+    assert "nope" in outcome.output
+
+
+@pytest.mark.parametrize("args", [["   "], ["mass", "--top", "0"]])
+def test_search_refuses_an_empty_question_or_a_zero_top(
+    tmp_path: Path, make_pdf: MakePdf, args: list[str]
+) -> None:
+    built_project(tmp_path, make_pdf)
+    assert invoke(tmp_path, "search", *args).exit_code == 2
+
+
+def test_search_before_a_build_says_to_build(tmp_path: Path, make_pdf: MakePdf) -> None:
+    make_project(tmp_path, make_pdf, {"alpha": [PageSpec(paragraphs=[MASS])]})
+    outcome = invoke(tmp_path, "search", "mass")
+    assert outcome.exit_code == 1
+    assert "orbitdocs build" in outcome.output
+    assert not index_folder(tmp_path).exists()  # asking must not create an empty index
+
+
+def test_search_with_another_embedder_than_the_index_was_built_with_is_refused(
+    tmp_path: Path, make_pdf: MakePdf
+) -> None:
+    built_project(tmp_path, make_pdf)
+    outcome = invoke(tmp_path, "search", "mass", embedder="bge-m3")
+    assert outcome.exit_code == 1
+    assert "orbitdocs build" in outcome.output
+
+
+def test_a_missing_reranking_library_says_how_to_install_it(
+    tmp_path: Path, make_pdf: MakePdf, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    built_project(tmp_path, make_pdf)
+    monkeypatch.setitem(sys.modules, "transformers", None)
+    outcome = invoke(tmp_path, "search", "mass", reranker="bge-reranker-v2-m3")
+    assert outcome.exit_code == 1
+    assert "pip install transformers torch" in outcome.output
+
+
+def test_an_unknown_reranker_is_a_usage_error(tmp_path: Path, make_pdf: MakePdf) -> None:
+    built_project(tmp_path, make_pdf)
+    outcome = invoke(tmp_path, "search", "mass", reranker="nope")
+    assert outcome.exit_code == 2
+    assert "nope" in outcome.output
+
+
+def test_search_while_the_index_is_in_use_elsewhere_is_reported(
+    tmp_path: Path, make_pdf: MakePdf
+) -> None:
+    built_project(tmp_path, make_pdf)
+    holder = VectorStore(index_folder(tmp_path))
+    outcome = invoke(tmp_path, "search", "mass")
+    holder.close()
+    assert outcome.exit_code == 1
+    assert "another orbitdocs process" in outcome.output
+
+
+def a_hit(id: str, doc_id: str, page: int, score: float) -> Hit:
+    chunk = Chunk(id, doc_id, page, "", "text", "en", f"Text of {id}.")
+    return Hit(chunk, score)
+
+
+def test_the_search_table_shows_where_each_passage_ranked_in_the_vector_search() -> None:
+    x, y, z = a_hit("x", "alpha", 4, 0.9), a_hit("y", "alpha", 5, 0.8), a_hit("z", "beta", 6, 0.7)
+    result = RetrievalResult(dense=[x, y, z], reranked=[Hit(z.chunk, 0.95), Hit(x.chunk, 0.40)])
+    first, second = format_search(result, {"alpha": "Alpha", "beta": "Beta"}).splitlines()[2:]
+    assert first.split()[:5] == ["1", "Beta", "6", "3", "0.95"]
+    assert second.split()[:5] == ["2", "Alpha", "4", "1", "0.40"]
+
+
+def test_the_search_table_says_so_when_nothing_was_found() -> None:
+    assert format_search(RetrievalResult([], []), {}) == "No passages found."

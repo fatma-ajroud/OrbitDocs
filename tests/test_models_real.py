@@ -13,6 +13,7 @@ import os
 import pytest
 
 from orbitdocs.embed import BgeM3Embedder
+from orbitdocs.retrieve import CrossEncoderReranker
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("ORBITDOCS_RUN_MODEL_TESTS") != "1",
@@ -50,3 +51,26 @@ def test_a_question_is_nearest_the_passage_that_answers_it(
     question, *passages = embedder.embed([QUESTIONS[language], *PASSAGES])
     scores = [sum(q * p for q, p in zip(question, passage, strict=True)) for passage in passages]
     assert scores.index(max(scores)) == 0, scores
+
+
+@pytest.fixture(scope="module")
+def reranker() -> CrossEncoderReranker:
+    return CrossEncoderReranker()
+
+
+@pytest.mark.parametrize("language", QUESTIONS)
+def test_the_reranker_puts_the_answering_passage_first_in_every_language(
+    reranker: CrossEncoderReranker, language: str
+) -> None:
+    scores = reranker.score(QUESTIONS[language], PASSAGES)
+    assert all(0.0 <= score <= 1.0 for score in scores)
+    assert scores.index(max(scores)) == 0, scores
+
+
+def test_reranker_scores_are_one_sigmoid_not_two(reranker: CrossEncoderReranker) -> None:
+    # A passage that does not answer the question gets a logit well below zero, so a single
+    # sigmoid puts it under 0.5. Applying a sigmoid twice would squeeze every score into
+    # [0.5, 0.73].
+    scores = reranker.score(QUESTIONS["en"], PASSAGES)
+    assert scores[2] < 0.5, scores
+    assert scores[0] > 0.5, scores

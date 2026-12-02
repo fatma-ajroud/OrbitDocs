@@ -12,6 +12,8 @@ dependencies = [
     "pymupdf>=1.28,<2",
     "typer>=0.12",
     "sentence-transformers>=3",
+    "transformers>=4.40",
+    "torch>=2.1",
     "qdrant-client>=1.9",
 ]
 
@@ -62,6 +64,8 @@ module = ["numpy", "numpy.*"]
 follow_imports = "skip"
 
 [[tool.mypy.overrides]]
-# Imported only when the real embedder is first used, so it need not be installed to type-check.
-module = ["sentence_transformers", "sentence_transformers.*"]
+# Imported only when a real model is first used, so they need not be installed to type-check, and
+# are left alone when they are.
+module = ["sentence_transformers", "sentence_transformers.*", "torch", "torch.*", "transformers", "transformers.*"]
+follow_imports = "skip"
 ignore_missing_imports = true
