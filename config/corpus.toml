@@ -65,7 +65,7 @@ id = "proposers"
 title = "Proposer's Guide for Responding to a CubeSat Launch Initiative Announcement of Partnership Opportunity"
 short_title = "CSLI Proposer's Guide"
 file = "csli-proposers-guide-2023-final.pdf"
-# source_url: to add
+source_url = "https://www.nasa.gov/wp-content/uploads/2023/08/csli-proposers-guide-2023-final.pdf"
 license = "NASA publication; verify reuse terms before redistributing"
 skip_pages = ["1"]
 
@@ -74,7 +74,7 @@ id = "lessons"
 title = "CubeSat Information and Lessons Learned"
 short_title = "CSLI Lessons Learned"
 file = "cubesat-information-and-lessons-learned-2023-08-07.pdf"
-# source_url: to add
+source_url = "https://www.nasa.gov/wp-content/uploads/2023/08/cubesat-information-and-lessons-learned-2023-08-07.pdf"
 license = "NASA publication; verify reuse terms before redistributing"
 
 [[documents]]
@@ -92,5 +92,5 @@ id = "jspoc"
 title = "JSpOC Recommendations for Optimal CubeSat Operations"
 short_title = "JSpOC Recommendations"
 file = "recommendations_optimal_cubesat_operations_v2.pdf"
-# source_url: to add
+source_url = "https://www3.nasa.gov/sites/default/files/atoms/files/recommendations_optimal_cubesat_operations_v2.pdf"
 license = "U.S. Government publication; verify reuse terms before redistributing"
