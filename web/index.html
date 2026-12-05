@@ -100,7 +100,7 @@
     <section class="how" id="how" aria-labelledby="how-title">
       <div class="wrap">
         <h2 id="how-title">How a question becomes a cited answer</h2>
-        <p class="note">This is the design the question page will follow. None of it is running yet.</p>
+        <p class="note">These four steps are what the question page does with every question.</p>
         <ol class="steps">
           <li>
             <h3>Ask in your language</h3>
@@ -108,7 +108,7 @@
           </li>
           <li>
             <h3>Find the passages</h3>
-            <p>The question is matched against 1,268 passages and figures from the eight documents, and the closest ones are ranked again.</p>
+            <p>The question is matched against 1,624 passages from the eight documents, and the closest ones are ranked again.</p>
           </li>
           <li>
             <h3>Check the evidence</h3>
@@ -124,34 +124,34 @@
 
     <section class="library" id="library" aria-labelledby="library-title">
       <div class="wrap">
-        <h2 id="library-title">Eight documents, 1,268 searchable passages</h2>
+        <h2 id="library-title">Eight documents, 1,624 searchable passages</h2>
         <div class="table-scroll">
           <table>
-            <caption class="sr">Documents in the library, with the number of text passages and figures taken from each</caption>
+            <caption class="sr">Documents in the library, with the number of passages and of pages read from each</caption>
             <thead>
               <tr>
                 <th scope="col">Document</th>
                 <th scope="col">What it is for</th>
-                <th scope="col" class="num">Text passages</th>
-                <th scope="col" class="num">Figures</th>
+                <th scope="col" class="num">Passages</th>
+                <th scope="col" class="num">Pages read</th>
               </tr>
             </thead>
             <tbody>
-              <tr><th scope="row">CubeSat Design Specification Rev. 14.1</th><td>The rules: exact numbers and “shall” clauses</td><td class="num">32</td><td class="num">11</td></tr>
-              <tr><th scope="row">NASA CubeSat 101</th><td>How a mission goes from proposal to launch</td><td class="num">165</td><td class="num">14</td></tr>
-              <tr><th scope="row">State-of-the-Art Small Spacecraft Technology (May 2026)</th><td>A survey of subsystems, vendors and tables</td><td class="num">797</td><td class="num">161</td></tr>
-              <tr><th scope="row">LSP-REQ-317.01 Rev B</th><td>NASA Launch Services Program requirements for CubeSats and dispensers</td><td class="num">18</td><td class="num">1</td></tr>
-              <tr><th scope="row">CSLI Proposer's Guide (Aug 2023)</th><td>How to write a proposal, and what reviewers penalize</td><td class="num">17</td><td class="num">0</td></tr>
-              <tr><th scope="row">CubeSat Information and Lessons Learned (Aug 2023)</th><td>Advice from past teams</td><td class="num">9</td><td class="num">0</td></tr>
-              <tr><th scope="row">GSFC-HDBK-8007 Mission Success Handbook</th><td>How much testing and assurance a CubeSat mission needs</td><td class="num">37</td><td class="num">0</td></tr>
-              <tr><th scope="row">JSpOC Recommendations for Optimal CubeSat Operations (2015)</th><td>What the tracking center needs from operators</td><td class="num">6</td><td class="num">0</td></tr>
+              <tr><th scope="row">CubeSat Design Specification Rev. 14.1</th><td>The rules: exact numbers and “shall” clauses</td><td class="num">48</td><td class="num">19</td></tr>
+              <tr><th scope="row">NASA CubeSat 101</th><td>How a mission goes from proposal to launch</td><td class="num">207</td><td class="num">86</td></tr>
+              <tr><th scope="row">State-of-the-Art Small Spacecraft Technology (May 2026)</th><td>A survey of subsystems, vendors and tables</td><td class="num">1,235</td><td class="num">445</td></tr>
+              <tr><th scope="row">LSP-REQ-317.01 Rev B</th><td>NASA Launch Services Program requirements for CubeSats and dispensers</td><td class="num">23</td><td class="num">13</td></tr>
+              <tr><th scope="row">CSLI Proposer's Guide (Aug 2023)</th><td>How to write a proposal, and what reviewers penalize</td><td class="num">20</td><td class="num">9</td></tr>
+              <tr><th scope="row">CubeSat Information and Lessons Learned (Aug 2023)</th><td>Advice from past teams</td><td class="num">14</td><td class="num">5</td></tr>
+              <tr><th scope="row">GSFC-HDBK-8007 Mission Success Handbook</th><td>How much testing and assurance a CubeSat mission needs</td><td class="num">67</td><td class="num">18</td></tr>
+              <tr><th scope="row">JSpOC Recommendations for Optimal CubeSat Operations (2015)</th><td>What the tracking center needs from operators</td><td class="num">10</td><td class="num">4</td></tr>
             </tbody>
             <tfoot>
-              <tr><th scope="row" colspan="2">Total</th><td class="num">1,081</td><td class="num">187</td></tr>
+              <tr><th scope="row" colspan="2">Total</th><td class="num">1,624</td><td class="num">599</td></tr>
             </tfoot>
           </table>
         </div>
-        <p class="note">Counts come from the last corpus ingest of the earlier prototype, run on 10 November 2026.</p>
+        <p class="note">Counts come from <code>orbitdocs build</code>. Tables are counted as passages; figures and drawings are not indexed, and 46 pages (covers, contents, drawings) are skipped.</p>
       </div>
     </section>
   </main>
