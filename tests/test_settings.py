@@ -60,6 +60,7 @@ def test_paths_hang_off_the_root(tmp_path: Path) -> None:
     assert s.processed_dir == root / "data" / "processed"
     assert s.index_dir == root / "data" / "index"
     assert s.cache_dir == root / "data" / "cache"
+    assert s.web_dir == root / "web"
     assert s.corpus_path == root / "config" / "corpus.toml"
 
 

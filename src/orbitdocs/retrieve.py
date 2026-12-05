@@ -17,7 +17,7 @@ from typing import Any, Protocol
 from orbitdocs.embed import Embedder, embedding_text
 from orbitdocs.settings import Settings
 from orbitdocs.store import VectorStore
-from orbitdocs.types import Hit
+from orbitdocs.types import Chunk, Hit
 
 
 class Reranker(Protocol):
@@ -155,6 +155,10 @@ class Retriever:
         self._reranker = reranker
         self._search_k = search_k
         self._context_k = context_k
+
+    def get_chunk(self, chunk_id: str) -> Chunk | None:
+        """A passage of the index by its id, or None."""
+        return self._store.get_chunk(chunk_id)
 
     def retrieve(self, question: str, doc_ids: Collection[str] | None = None) -> list[Hit]:
         """The best `context_k` chunks for the question, best first."""

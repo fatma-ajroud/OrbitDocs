@@ -42,6 +42,8 @@ from orbitdocs.types import Chunk, DocumentSpec, Hit
 
 
 class Retrieving(Protocol):
+    def get_chunk(self, chunk_id: str) -> Chunk | None: ...
+
     def retrieve_detailed(
         self, question: str, doc_ids: Collection[str] | None = None
     ) -> RetrievalResult: ...
@@ -118,6 +120,10 @@ class RAGService:
         """The best passages for the question, with no answer and no model call."""
         question, chosen = self._validate(question, doc_ids)
         return self._retriever.retrieve_detailed(question, chosen).reranked
+
+    def get_chunk(self, chunk_id: str) -> Chunk | None:
+        """A passage of the index by its id (the preview uses it to find a cited passage)."""
+        return self._retriever.get_chunk(chunk_id)
 
     def close(self) -> None:
         """Release the index folder, which only one process can hold open at a time."""

@@ -228,6 +228,13 @@ class _SlowReranker(LexicalReranker):
         return super().score(query, passages)
 
 
+def test_a_chunk_is_found_by_its_id_in_the_index() -> None:
+    retriever = Retriever(HashingEmbedder(), indexed_store(), LexicalReranker())
+    first = retriever.retrieve_detailed(QUESTION).reranked[0].chunk
+    assert retriever.get_chunk(first.id) == first
+    assert retriever.get_chunk("nothing-has-this-id") is None
+
+
 def test_each_stage_is_timed_on_its_own() -> None:
     slow = Retriever(_SlowEmbedder(), indexed_store(), _SlowReranker(), search_k=6, context_k=3)
     timings = slow.retrieve_detailed(QUESTION).timings

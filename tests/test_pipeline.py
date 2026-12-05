@@ -70,6 +70,9 @@ class FixedRetriever:
         self.hits = hits
         self.calls: list[tuple[str, Collection[str] | None]] = []
 
+    def get_chunk(self, chunk_id: str) -> Chunk | None:
+        return next((hit.chunk for hit in self.hits if hit.chunk.id == chunk_id), None)
+
     def retrieve_detailed(
         self, question: str, doc_ids: Collection[str] | None = None
     ) -> RetrievalResult:
@@ -333,6 +336,12 @@ def test_search_returns_the_passages_and_never_calls_the_model() -> None:
     hits = service(llm).search(QUESTION)
     assert hits[0].chunk.id == "a-mass" and len(hits) == 3
     assert llm.calls == []
+
+
+def test_a_passage_can_be_looked_up_by_its_id() -> None:
+    svc = service(FakeLLM([]))
+    assert svc.get_chunk("a-mass") == MASS
+    assert svc.get_chunk("no-such-passage") is None
 
 
 def test_close_runs_the_closer_given_to_the_service() -> None:

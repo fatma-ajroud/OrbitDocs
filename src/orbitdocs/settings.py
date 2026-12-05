@@ -95,6 +95,10 @@ class Settings:
         return self.root / "data" / "cache"
 
     @property
+    def web_dir(self) -> Path:
+        return self.root / "web"
+
+    @property
     def corpus_path(self) -> Path:
         return self.root / "config" / "corpus.toml"
 

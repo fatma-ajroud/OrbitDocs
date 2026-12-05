@@ -13,7 +13,7 @@ from orbitdocs.embed import embedding_text, make_embedder
 from orbitdocs.generate.llm import OpenAICompatClient
 from orbitdocs.ingest import ingest_corpus
 from orbitdocs.ingest.report import format_report, write_report
-from orbitdocs.pipeline import Answer, build_service
+from orbitdocs.pipeline import Answer, RAGService, build_service
 from orbitdocs.retrieve import RetrievalResult, Retriever, make_reranker
 from orbitdocs.settings import Settings
 from orbitdocs.store import (
@@ -42,6 +42,18 @@ def load_settings() -> Settings:
         return Settings.from_env()
     except ValueError as error:
         raise fail(str(error), 2) from error
+
+
+def open_service(settings: Settings) -> RAGService:
+    """The service over the built index, or an error naming what to fix."""
+    try:
+        return build_service(settings)
+    except ManifestError as error:  # before ValueError: a ManifestError is a kind of ValueError
+        raise fail(str(error)) from error
+    except ValueError as error:  # an unknown embedder or reranker name
+        raise fail(str(error), 2) from error
+    except (IndexMismatchError, IndexLockedError, RuntimeError) as error:
+        raise fail(str(error)) from error
 
 
 def use_utf8_output(*streams: Any) -> None:
@@ -239,14 +251,7 @@ def ask(
     if not question.strip():
         raise fail("the question is empty.", 2)
     settings = load_settings()
-    try:
-        service = build_service(settings)
-    except ManifestError as error:  # before ValueError: a ManifestError is a kind of ValueError
-        raise fail(str(error)) from error
-    except ValueError as error:  # an unknown embedder or reranker name
-        raise fail(str(error), 2) from error
-    except (IndexMismatchError, IndexLockedError, RuntimeError) as error:
-        raise fail(str(error)) from error
+    service = open_service(settings)
     titles = {doc_id: spec.short_title for doc_id, spec in service.documents.items()}
     if settings.embedder == "bge-m3" or settings.reranker == "bge-reranker-v2-m3":
         typer.echo(
@@ -264,6 +269,35 @@ def ask(
         service.close()
     typer.echo(format_answer(answer, titles))
     typer.echo(format_timings(answer.timings, answer), err=True)
+
+
+LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+@app.command()
+def serve() -> None:
+    """Start the web page and its API on this computer (host and port are settings)."""
+    import uvicorn  # only this command needs it
+
+    from orbitdocs.api import create_app
+
+    settings = load_settings()
+    service = open_service(settings)
+    try:
+        typer.echo(f"Serving on http://{settings.host}:{settings.port} (Ctrl+C to stop).")
+        typer.echo(
+            "The first question loads the models and can take a few minutes; the page and the "
+            "documents open at once."
+        )
+        if settings.host not in LOOPBACK_HOSTS:
+            typer.echo(
+                f"Warning: {settings.host} is open to other computers on the network, and "
+                "there is no login.",
+                err=True,
+            )
+        uvicorn.run(create_app(service, settings), host=settings.host, port=settings.port)
+    finally:
+        service.close()
 
 
 @app.command()
