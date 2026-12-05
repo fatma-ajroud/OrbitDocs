@@ -1,35 +1,284 @@
-# OrbitDocs
+<h1 align="center">OrbitDocs</h1>
 
-A question-answering assistant for CubeSat documents. You ask in English or another language; it answers from eight public CubeSat documents and points to the pages the answer came from, or says the documents don't cover it.
+<p align="center"><strong>Ask questions about CubeSat documents in your own language, and see the answer on the page it came from.</strong></p>
 
-## Status
+<p align="center">
+  <img alt="Python 3.11 or newer" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-2ea44f">
+  <img alt="Runs on your computer, no paid APIs" src="https://img.shields.io/badge/runs%20on%20your%20computer-no%20paid%20APIs-2f6fed">
+</p>
+<!-- After the first push, add the CI badge here (replace OWNER/REPO):
+[![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml) -->
 
-Work in progress. This repository was restarted from scratch. At this point it contains the design (`docs/design.md`) and the landing page in `web/`. The question-answering code is added in later commits; until it exists, nothing here answers questions.
+<p align="center">
+  <img src="docs/media/landing-hero.png" alt="The OrbitDocs start page: the headline 'Ask the CubeSat documents.' beside a 3D CubeSat" width="860">
+</p>
 
-## Run the landing page
+OrbitDocs is a small question-answering tool (retrieval-augmented generation, or RAG) over eight NASA CubeSat documents. You ask a question in English, French, Spanish or German. It finds the relevant passages, writes a short answer with a language model running on your computer, and cites the document and page behind every claim. Click a citation and the real PDF page opens with the passage highlighted. If the documents do not answer the question, it says so instead of guessing.
 
-The page uses ES modules, which browsers will not load from `file://`. Serve the folder instead:
+Everything runs locally and costs nothing: no API keys, no cloud service.
+
+<!--
+TODO (author): add your own screenshots and demo here, taken with the real models.
+Save them in docs/media/, then remove the comment markers and adjust the file names.
+
+<p align="center">
+  <img src="docs/media/answer.png" alt="An answer with page citations, next to the highlighted PDF page" width="860">
+</p>
+<p align="center">
+  <img src="docs/media/demo.gif" alt="Asking a question, opening a citation, and seeing the highlighted passage" width="860">
+</p>
+-->
+
+**On this page:** [What it does](#what-it-does) · [Quick start](#quick-start) · [How it works](#how-it-works) · [What is and is not verified](#what-is-and-is-not-verified) · [Configuration](#configuration) · [Development](#development) · [Project layout](#project-layout) · [The documents](#the-documents)
+
+## What it does
+
+- **Cites its sources.** Every sentence of an answer ends in a marker such as `[C1]` that points to a document and a page.
+- **Shows the evidence.** A citation opens the PDF page as an image with the passage marked, so you can check the answer yourself.
+- **Says "the documents do not answer this".** When no passage is close enough to the question, it refuses, in the language of the question, and lists the closest passages.
+- **Checks its own answer where that is cheap.** It flags a marker that does not exist, a sentence with no citation, and a number that appears in none of the sources.
+- **Works across languages.** The documents are English. A multilingual embedding model puts a French, Spanish or German question next to the English passage that answers it, and the model is told to reply in the language of the question.
+- **Stays free and local.** Ollama runs the language model, two open models from Hugging Face run the search, and the index is a folder on disk.
+
+<p align="center">
+  <img src="docs/media/page-preview.png" alt="The page viewer showing page 12 of the CubeSat Design Specification, Rev. 14.1, with the passage on rail requirements highlighted" width="520"><br>
+  <sub>The page viewer: CubeSat Design Specification Rev. 14.1, page 12, with the cited passage marked.</sub>
+</p>
+
+## Quick start
+
+You need **Python 3.11 or newer**, **[Ollama](https://ollama.com/download)**, and about 8 GB of free disk for the models (`gemma3:4b` is 3.3 GB; the two search models are roughly 2 GB each and download on first use).
+
+**1. Get the code and install it.** Run these in the project folder.
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate      # Windows, Git Bash. macOS/Linux: source .venv/bin/activate
+                                   # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -e .
+```
+
+This installs PyTorch, which is large on Linux. On Linux without a GPU, install the smaller CPU build first with `pip install torch --index-url https://download.pytorch.org/whl/cpu`. (On Windows and macOS the default build is already CPU-only.)
+
+**2. Download the eight PDFs** into `data/raw/`, using the exact file names in the table under [The documents](#the-documents). The PDFs are not in this repository because most are NASA publications whose reuse terms should be checked before redistributing.
+
+**3. Download the language model.**
+
+```bash
+ollama pull gemma3:4b
+```
+
+**4. Build the index and check the setup.**
+
+```bash
+orbitdocs build      # reads the PDFs, splits them into passages, builds the search index
+orbitdocs doctor     # checks the PDFs, the index and the model, and says how to fix anything missing
+```
+
+The first build downloads the embedding model (BGE-M3) and takes a while. You only repeat it if the PDFs or `config/corpus.toml` change.
+
+**5. Ask.**
+
+```bash
+orbitdocs serve      # then open http://127.0.0.1:8000/ask.html
+```
+
+The page and the documents open at once. The first question downloads the reranking model (once) and loads the models, which can take a few minutes.
+
+Prefer the terminal?
+
+```bash
+orbitdocs ask "What is the maximum mass of a 1U CubeSat?"
+orbitdocs ask "Quelle est la masse maximale d'un CubeSat 1U ?" --doc cds   # French, one document only
+orbitdocs search "deployment switch"                                        # passages only, no answer
+```
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph Build["Once: orbitdocs build"]
+    direction LR
+    PDF["8 PDFs"] --> I["Read and split<br/>text, tables, pages"] --> E["Embed<br/>BGE-M3"] --> Q[("Index<br/>Qdrant")]
+  end
+  subgraph Ask["Each question"]
+    direction LR
+    U["Question<br/>any language"] --> S["Search<br/>top 20"] --> R["Rerank<br/>keep 5"] --> G{"Enough<br/>evidence?"}
+    G -- no --> N["Refuse, list the<br/>closest passages"]
+    G -- yes --> A["Local model writes<br/>the answer"] --> K["Check markers<br/>and numbers"] --> O["Answer with citations<br/>and highlighted page"]
+  end
+  Q --> S
+```
+
+Each stage is there to solve one specific problem:
+
+| Stage | What it does | Why it exists |
+| --- | --- | --- |
+| **Read** | PyMuPDF extracts text and tables with page numbers. Running headers, footers and contents pages are dropped. | A citation is only useful if it names a real page, and repeated page furniture would pollute the search. |
+| **Split** | Passages of up to 1,500 characters (aiming for at least 300), with 150 characters of overlap. A passage never crosses a page. | One passage lives on one page, so it can be cited and highlighted exactly. |
+| **Embed and store** | BGE-M3 turns each passage into a vector. Qdrant keeps them in a local folder. The index records which model built it and refuses to open with a different one. | Search by meaning rather than by keyword, and across languages. The refusal prevents silently mixing vectors from two models. |
+| **Search and rerank** | The vector search returns 20 passages. bge-reranker-v2-m3 reads the question and each passage together and keeps the best 5. | Vector search is fast but coarse. The reranker is slower but orders the candidates much better. |
+| **Evidence floor** | If the best reranker score is below 0.10, the answering model is never asked. A short call writes a one-sentence refusal in the question's language, and the closest passages are still listed. | A RAG system that always answers will invent answers. Refusing is cheaper and safer than a wrong answer. |
+| **Answer** | One call to the local model through the OpenAI-compatible API. It must reply in JSON (`abstain`, `answer`), cite every sentence as `[C1]`, `[C2]`, …, and write `[NONE]` for a sentence the passages do not support. | It forces the model to commit to sources, and the `abstain` flag gives it a second chance to refuse. |
+| **Check** | The answer is checked for unknown markers, uncited sentences and numbers that appear in no source. Problems are shown as warnings next to the answer. | A cheap guard against the most common failure: confident numbers from nowhere. It never hides the answer, and it is a guard, not a proof. |
+| **Fall back** | If the model server is unreachable or replies unreadably twice, you get the closest passages and a note, not an error page. | The search part is useful on its own. |
+| **Highlight** | The cited page is rendered as an image. The passage's words are matched against the words PyMuPDF finds on that page, and the matching lines are marked. | Lets you verify the answer in seconds. |
+
+The prompt is cut to fit the model's reading window: the lowest-ranked passages are dropped first, so a small window loses evidence rather than failing. The design notes are in [`docs/design.md`](docs/design.md).
+
+## What is and is not verified
+
+Limits are stated here rather than hidden.
+
+**Checked, and repeatable:**
+
+- **More than 470 automated tests pass**, with about 97% line coverage (`pytest --cov=orbitdocs`). They use small stand-ins for the models, so they need no GPU and no downloads. The least covered file (`retrieve.py`, 82%) is the one that loads the real models.
+- **The eight real PDFs are read without error**: 599 pages read, 46 skipped (covers, contents, drawings), 1,624 passages of which 270 are tables. No passage is longer than the limit, and every passage points at a page that exists.
+- **Every passage of 50 characters or more can be found on its page**, so it can be highlighted. This holds for all eight PDFs. (Two passages in the whole corpus, the headings "Appendices" in CubeSat 101, are 10 and 16 characters and are not found.) Run both PDF checks with `pytest -m corpus`.
+- **The web page's logic** is tested with Node, and its layout was checked in Chromium at desktop width and at 375 px.
+
+**Not verified, so do not rely on it:**
+
+- **Answer quality.** This project has no benchmark on purpose. The opt-in tests with the real models only check plumbing (the models load, and the reply has the expected shape). A 4-billion-parameter model will sometimes be wrong; the citations, the highlight and the warnings are there so you can tell. How often `gemma3:4b` returns the JSON reply the program expects has not been measured either; if it fails twice, you get the closest passages instead of an answer.
+- **The evidence floor (0.10) is an uncalibrated placeholder.** Too high and it refuses questions the documents can answer; too low and it answers questions they cannot. Tune it with `ORBITDOCS_EVIDENCE_FLOOR`.
+- **Languages.** English, French, Spanish and German are the test languages. Other languages that BGE-M3 supports may work, but nothing else has been tried, and non-Latin scripts are untested. The interface itself is in English.
+- **The prompt-size estimate.** The code assumes 2 characters per token to stay on the safe side. On English with `gemma3:4b` it measured 2.30; French, Spanish and German have not been measured.
+- **Speed.** On a CPU an answer takes about a minute. Ollama unloads a model after about five minutes without use, so a question after a pause reloads it. That is Ollama's `OLLAMA_KEEP_ALIVE` setting, not a bug in OrbitDocs.
+- **Other model servers.** `ORBITDOCS_LLM_BASE_URL` accepts any server that speaks the OpenAI chat API, but only Ollama with `gemma3:4b` has been tried.
+
+**Scope:**
+
+- It is a single-user tool for eight English documents. The server listens on `127.0.0.1` only, has no login, and answers one question at a time.
+- The search index can be opened by one process at a time. Stop `orbitdocs serve` before you run `build`, `ask` or `search`; the command tells you if the index is in use.
+- Tables are indexed as text. Figures and drawings are not indexed, so a fact that appears only in a figure cannot be found.
+- One passage (CubeSat 101, page 12) gets an oversized highlight box.
+- Developed on Windows. The test suite also passes on Linux.
+
+## Configuration
+
+Settings come from `ORBITDOCS_*` environment variables or a `.env` file in the project folder. Copy [`.env.example`](.env.example), which lists every setting with its default and a short explanation. The ones you are most likely to change:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `ORBITDOCS_LLM_MODEL` | `gemma3:4b` | The Ollama model that writes the answer. |
+| `ORBITDOCS_LLM_CONTEXT_TOKENS` | `4096` | How many tokens the model reads at once. Must match the server (see below). |
+| `ORBITDOCS_EVIDENCE_FLOOR` | `0.10` | Refuse when the best reranker score is below this. |
+| `ORBITDOCS_CONTEXT_K` | `5` | How many passages are given to the model. |
+| `ORBITDOCS_LLM_TIMEOUT_S` | `300` | Seconds to wait for one model reply. |
+| `ORBITDOCS_PORT` | `8000` | Port for `orbitdocs serve`. |
+
+### A longer reading window for the model
+
+Ollama reads 4,096 tokens at a time unless told otherwise. A larger window fits more passages in the prompt, at the cost of speed and memory. To raise it, make a model with a bigger `num_ctx`, then tell OrbitDocs the same number.
+
+Create a file named `Modelfile`:
 
 ```
-cd web
-python -m http.server 8000
+FROM gemma3:4b
+PARAMETER num_ctx 8192
 ```
 
-Then open <http://localhost:8000>.
+Then run:
 
-## What the landing page shows
+```bash
+ollama create gemma3-8k -f Modelfile
+```
 
-- **Take a 1U CubeSat apart.** A procedural 3D model (no model file) of a 1U CubeSat, 100 x 100 x 113.5 mm as in the CubeSat Design Specification Rev. 14.1, that separates as you scroll: bevelled aluminum rails, solar panels, a stack of circuit boards, a battery, deployment switches, a remove-before-flight pin and a tape antenna that unrolls. Each callout paraphrases one requirement of the specification and gives its page and requirement number. The body dimensions, the two deployment switches in diagonal corners of one end face (Figure 5, p. 13) and the 6.5 mm limit on the pin follow the specification; the boards, the camera and the antenna are an illustration, not any particular mission's hardware.
-- **How a question becomes a cited answer.** This describes the intended design. None of it runs yet.
-- **Library.** Passage and figure counts per document, taken from the ingest of the earlier prototype (10 November 2026).
+And put this in `.env`:
 
-Without WebGL, or if the 3D scene fails to start, the page falls back to a plain static layout with the same text.
+```
+ORBITDOCS_LLM_MODEL=gemma3-8k
+ORBITDOCS_LLM_CONTEXT_TOKENS=8192
+```
 
-## Checked so far
+If the two numbers disagree, the prompt is either cut more than needed or too long for the server, which may cut it in its own way. `orbitdocs ask` prints how many tokens the prompt used, and warns when it nearly fills the window.
 
-Opened in headless Chrome with software WebGL at 1440x900, 1280x720 and 390x844; the scene started with no script errors, the static fallback was rendered with WebGL disabled, and reduced-motion was rendered. Not yet checked: a real GPU, Firefox, Safari, a screen reader.
+### Adding a document
+
+Put the PDF in `data/raw/`, add a `[[documents]]` table to [`config/corpus.toml`](config/corpus.toml) (the file explains each key), and run `orbitdocs build` again.
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest -q                       # under a minute, no models or PDFs needed
+ruff check . && ruff format --check .
+mypy
+npm test                        # the web page's tests: Node 18 or newer, nothing to install
+```
+
+Two groups of tests are off by default because they are slow or need downloads:
+
+```bash
+pytest -m corpus                                         # the real PDFs, about two minutes
+ORBITDOCS_RUN_MODEL_TESTS=1 pytest tests/test_models_real.py tests/test_ollama_real.py -q -s
+                                                         # the real models: BGE-M3 (about 2 GB) and Ollama
+```
+
+To see what the real models do, run the smoke script. It asks eight questions through the real models (one the documents answer and one they do not, in each of English, French, Spanish and German) and prints the answers, citations and timings for you to read. It is not scored.
+
+```bash
+python scripts/smoke.py
+```
+
+The checks above also run in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+The source is about 3,100 lines of Python and 1,700 lines of plain JavaScript (no framework, no build step), with about 5,300 lines of tests.
+
+## Project layout
+
+```
+config/corpus.toml     the eight documents: title, file, source URL, pages to skip
+src/orbitdocs/
+  ingest/              read the PDFs, split them into passages, write a report
+  embed.py, store.py   BGE-M3 embeddings, the Qdrant index
+  retrieve.py          search, rerank, evidence floor
+  generate/            prompt, model client, answer checks
+  highlight.py         render a page, locate a passage on it
+  pipeline.py          one question from start to finish (used by the CLI, the API and the tests)
+  api.py, cli.py       the web API and the command line
+web/                   the start page and the ask page (plain HTML, CSS and JavaScript modules)
+scripts/smoke.py        eight example questions through the real models, to read
+tests/                 Python tests, and tests/web for the JavaScript
+docs/                  design notes and the images used in this README
+```
+
+## The documents
+
+All eight are public NASA documents. Download each PDF, name it as in the second column, and put it in `data/raw/`. The same links are in `config/corpus.toml`.
+
+| Document | File name | Passages | Pages read |
+| --- | --- | ---: | ---: |
+| [CubeSat 101](http://www3.nasa.gov/sites/default/files/atoms/files/nasa_csli_cubesat_101_508.pdf) | `nasa_csli_cubesat_101_508.pdf` | 207 | 86 |
+| [CubeSat Design Specification (1U-12U), Rev. 14.1](https://www3.nasa.gov/sites/default/files/atoms/files/cubesatdesignspecificationrev14_12022-02-09.pdf) | `cubesatdesignspecificationrev14_12022-02-09.pdf` | 48 | 19 |
+| [State-of-the-Art Small Spacecraft Technology, 2026](https://www.nasa.gov/smallsat-institute/sst-soa/) (download the PDF from this page) | `soa-2026.pdf` | 1,235 | 445 |
+| [CubeSat Requirements Document, LSP-REQ-317.01](https://www.nasa.gov/pdf/627972main_LSP-REQ-317_01A.pdf) | `627972main_lsp-req-317_01a.pdf` | 23 | 13 |
+| [CSLI Proposer's Guide](https://www.nasa.gov/wp-content/uploads/2023/08/csli-proposers-guide-2023-final.pdf) | `csli-proposers-guide-2023-final.pdf` | 20 | 9 |
+| [CubeSat Information and Lessons Learned](https://www.nasa.gov/wp-content/uploads/2023/08/cubesat-information-and-lessons-learned-2023-08-07.pdf) | `cubesat-information-and-lessons-learned-2023-08-07.pdf` | 14 | 5 |
+| [Mission Success Handbook for CubeSat Missions, GSFC-HDBK-8007](https://www3.nasa.gov/sites/default/files/atoms/files/gsfc-hdbk-8007_mission_success_handbook_cubesat_missions.pdf) | `gsfc-hdbk-8007_mission_success_handbook_cubesat_missions.pdf` | 67 | 18 |
+| [JSpOC Recommendations for Optimal CubeSat Operations](https://www3.nasa.gov/sites/default/files/atoms/files/recommendations_optimal_cubesat_operations_v2.pdf) | `recommendations_optimal_cubesat_operations_v2.pdf` | 10 | 4 |
+
+The smaller documents overlap with the big ones on purpose. Some state the same fact (a second valid page for a question). Some are older revisions that may disagree with the Design Specification, and the model is told to report a disagreement rather than pick a side.
+
+## The start page
+
+The page you get at `http://127.0.0.1:8000/` is a procedural 3D model of a 1U CubeSat (100 × 100 × 113.5 mm, as in the Design Specification Rev. 14.1) that comes apart as you scroll. Each callout paraphrases one requirement and gives its page and requirement number. The body dimensions, the two deployment switches on diagonal corners of one end face, and the 6.5 mm limit on the pin follow the specification; the circuit boards, the camera and the antenna are an illustration, not any real mission's hardware. Without WebGL the page falls back to a plain layout with the same text.
+
+<p align="center">
+  <img src="docs/media/landing-anatomy.png" alt="The exploded 1U CubeSat on the start page, with callouts that cite pages of the CubeSat Design Specification" width="860">
+</p>
 
 ## Third-party files
 
 - `web/vendor/three/`: three.js r187 (MIT), minified. See `web/vendor/three/README.md`.
-- `web/fonts/`: Bricolage Grotesque and IBM Plex Mono, Latin subsets, SIL Open Font License 1.1. Licence texts are alongside the fonts.
+- `web/fonts/`: Bricolage Grotesque and IBM Plex Mono, Latin subsets, SIL Open Font License 1.1. The licence texts are next to the fonts.
+- The page image in this README comes from a NASA publication, the CubeSat Design Specification, which is marked public domain on its cover.
+
+## How this was built
+
+Designed and reviewed by Fatma Ajroud, and implemented with Claude (Anthropic) as a coding assistant, test first. Each step was a small commit made by the author.
+
+## Licence
+
+[MIT](LICENSE) © 2026 Fatma Ajroud. The NASA documents keep their own terms and are not included.
