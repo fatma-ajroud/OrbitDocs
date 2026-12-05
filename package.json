@@ -1,0 +1,9 @@
+{
+  "name": "orbitdocs-web",
+  "private": true,
+  "type": "module",
+  "description": "Only here so Node treats the JavaScript in web/ as modules when it runs the tests.",
+  "scripts": {
+    "test": "node --test tests/web/format.test.mjs tests/web/api.test.mjs"
+  }
+}

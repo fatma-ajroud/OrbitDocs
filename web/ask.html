@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Ask the CubeSat documents a question and see the page every answer comes from.">
+  <title>Ask the documents · OrbitDocs</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 27 9.5v13L16 29 5 22.5v-13z' fill='%232a62f2'/%3E%3Cpath d='M16 3 27 9.5 16 16 5 9.5z' fill='%237aa2ff'/%3E%3Cpath d='M16 16v13L5 22.5v-13z' fill='%231a3ea8'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/ask.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the question</a>
+  <div class="sky" aria-hidden="true"></div>
+
+  <header class="bar solid">
+    <a class="brand" href="index.html" aria-label="OrbitDocs, back to the start page">
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" focusable="false">
+        <path d="M16 3 27 9.5v13L16 29 5 22.5v-13z" fill="#2a62f2"/>
+        <path d="M16 3 27 9.5 16 16 5 9.5z" fill="#7aa2ff"/>
+        <path d="M16 16v13L5 22.5v-13z" fill="#1a3ea8"/>
+      </svg>
+      <span>OrbitDocs</span>
+    </a>
+    <nav aria-label="Pages">
+      <a href="index.html">Start page</a>
+      <a href="#shelf">Documents</a>
+    </nav>
+  </header>
+
+  <main id="main" class="app">
+    <div class="app-grid">
+      <div class="app-column" id="ask-column">
+        <h1>Ask the documents</h1>
+        <p class="intro">Answers come only from the CubeSat documents, each with the page it came from. Ask in English or in another language.</p>
+
+        <form id="ask-form" class="ask-form" novalidate>
+          <label class="field-label" for="question">Your question</label>
+          <textarea id="question" name="question" rows="3" dir="auto" autocomplete="off" spellcheck="true" placeholder="What is the maximum mass of a 1U CubeSat?"></textarea>
+          <fieldset id="scope" class="scope" hidden></fieldset>
+          <div class="ask-actions">
+            <button class="btn" type="submit" id="submit">Ask</button>
+            <span class="keys">Ctrl+Enter also asks</span>
+          </div>
+        </form>
+
+        <p class="sr" id="state" role="status"></p>
+        <section id="result" class="result" tabindex="-1" aria-label="Answer" aria-busy="false"></section>
+
+        <section id="shelf" class="shelf" aria-labelledby="shelf-title">
+          <h2 id="shelf-title">Documents</h2>
+          <p class="loading">Loading the list…</p>
+        </section>
+      </div>
+
+      <aside id="viewer" class="viewer" aria-label="Page preview" data-inert="#ask-column"></aside>
+    </div>
+  </main>
+</body>
+</html>

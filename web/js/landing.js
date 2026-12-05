@@ -17,23 +17,6 @@ const root = document.documentElement;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const narrow = matchMedia('(max-width: 820px)');
 
-/* ---------- placeholders for pages that do not exist yet ---------- */
-
-const toast = $('#toast');
-let toastTimer;
-function say(message) {
-  toast.textContent = message;
-  toast.classList.add('on');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('on'), 3800);
-}
-$$('[data-soon]').forEach((element) =>
-  element.addEventListener('click', (event) => {
-    event.preventDefault();
-    say("The question page isn't built yet. Only this landing page exists so far.");
-  }),
-);
-
 /* ---------- header and dot navigation ---------- */
 
 const bar = $('#bar');

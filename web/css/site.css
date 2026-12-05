@@ -164,7 +164,7 @@ cite {
   background: var(--space);
 }
 
-/* ---------- header, dots, toast ---------- */
+/* ---------- header and dots ---------- */
 
 .bar {
   position: fixed;
@@ -240,29 +240,6 @@ cite {
   background: var(--blue-soft);
   border-color: var(--blue-soft);
   transform: scale(1.35);
-}
-
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 1.5rem;
-  z-index: 30;
-  max-width: min(32rem, calc(100vw - 2rem));
-  padding: 0.8rem 1.25rem;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--space);
-  font-size: 0.9375rem;
-  font-weight: 500;
-  text-align: center;
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(-50%, 0.75rem);
-  transition: opacity 0.25s ease, transform 0.25s ease;
-}
-.toast.on {
-  opacity: 1;
-  transform: translate(-50%, 0);
 }
 
 /* ---------- buttons ---------- */
@@ -680,7 +657,6 @@ tfoot td {
 @media (prefers-reduced-motion: reduce) {
   .scene.ready #stage,
   .scene .callout,
-  .toast,
   .bar,
   .dots a::before {
     transition: none;
