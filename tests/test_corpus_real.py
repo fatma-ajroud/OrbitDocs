@@ -1,6 +1,6 @@
 """The real CubeSat PDFs through extraction and chunking.
 
-These read every PDF in data/raw (about a minute), so they are off by default: run them with
+These read every PDF in data/raw (about two minutes), so they are off by default: run them with
 `pytest -m corpus`. They skip themselves when the PDFs are not there.
 """
 
@@ -10,6 +10,7 @@ import pymupdf
 import pytest
 
 from orbitdocs.corpus import load_manifest
+from orbitdocs.highlight import locate_passage
 from orbitdocs.ingest import ingest_corpus
 from orbitdocs.ingest.report import IngestReport
 from orbitdocs.settings import Settings
@@ -94,3 +95,21 @@ def test_the_big_report_gets_a_heading_path_on_most_of_its_chunks(
     soa = [c for c in chunks if c.doc_id == "soa2026"]
     assert len({c.heading for c in soa}) > 100
     assert sum(1 for c in soa if c.heading) / len(soa) > 0.9
+
+
+# Two passages in the whole corpus are only a heading ("Appendices", 10 and 16 characters) whose
+# words PyMuPDF does not find on the page; anything longer than this must be found.
+MIN_HIGHLIGHT_CHARS = 50
+
+
+def test_every_passage_is_found_on_its_page_so_it_can_be_highlighted(
+    settings: Settings, corpus: tuple[list[Chunk], IngestReport]
+) -> None:
+    chunks, _ = corpus
+    pdfs = {spec.id: settings.raw_dir / spec.file for spec in load_manifest(settings.corpus_path)}
+    unmarked = [
+        f"{c.id} ({len(c.text)} characters)"
+        for c in chunks
+        if len(c.text) >= MIN_HIGHLIGHT_CHARS and not locate_passage(pdfs[c.doc_id], c.page, c.text)
+    ]
+    assert unmarked == []
