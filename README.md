@@ -18,17 +18,10 @@ OrbitDocs is a small question-answering tool (retrieval-augmented generation, or
 
 Everything runs locally and costs nothing: no API keys, no cloud service.
 
-<!--
-TODO (author): add your own screenshots and demo here, taken with the real models.
-Save them in docs/media/, then remove the comment markers and adjust the file names.
-
 <p align="center">
-  <img src="docs/media/answer.png" alt="An answer with page citations, next to the highlighted PDF page" width="860">
+  <img src="docs/media/answer.png" alt="The ask page: a question about the maximum mass of a 1U CubeSat, an answer with page citations, and the cited PDF page opened with the passage highlighted" width="860">
 </p>
-<p align="center">
-  <img src="docs/media/demo.gif" alt="Asking a question, opening a citation, and seeing the highlighted passage" width="860">
-</p>
--->
+<p align="center"><em>A real answer from <code>gemma3:4b</code>, with the first citation opened on its PDF page.</em></p>
 
 **On this page:** [What it does](#what-it-does) · [Quick start](#quick-start) · [How it works](#how-it-works) · [What is and is not verified](#what-is-and-is-not-verified) · [Configuration](#configuration) · [Development](#development) · [Project layout](#project-layout) · [The documents](#the-documents)
 
