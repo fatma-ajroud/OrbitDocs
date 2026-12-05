@@ -340,6 +340,13 @@ def test_a_refusal_shows_the_closest_passages_with_their_scores() -> None:
     assert "1. Alpha Guide, p. 4  (score 0.28)  The mass is 2 kg." in text
 
 
+def test_the_not_covered_marker_is_not_shown_in_the_terminal() -> None:
+    covered = Answer("It is 2 kg [C1]. The rest is not covered [NONE].", False, False, [], [], [])
+    assert format_answer(covered, TITLES) == "It is 2 kg [C1]. The rest is not covered."
+    refused = Answer("The passages do not answer this question [NONE].", True, False, [], [], [])
+    assert format_answer(refused, TITLES) == "The passages do not answer this question."
+
+
 def test_an_answer_with_no_citations_has_no_sources_heading() -> None:
     answer = Answer("It is 2 kg.", False, False, [], [], [Hit(CHUNK, 0.9)])
     assert format_answer(answer, TITLES) == "It is 2 kg."

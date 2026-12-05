@@ -1,5 +1,6 @@
 """The `orbitdocs` command line."""
 
+import re
 import sys
 import time
 from pathlib import Path
@@ -358,6 +359,11 @@ def _passages(heading: str, hits: list[Hit], titles: dict[str, str]) -> list[str
     return lines
 
 
+# The model ends a sentence the passages do not cover with this marker; the page hides it, so
+# the terminal does too.
+_NOT_COVERED_MARK = re.compile(r"\s*\[NONE\]")
+
+
 def format_answer(answer: Answer, titles: dict[str, str]) -> str:
     """The answer for a terminal: the text, then its sources, then anything to check."""
     lines: list[str] = []
@@ -366,7 +372,7 @@ def format_answer(answer: Answer, titles: dict[str, str]) -> str:
         lines.append(f"No answer was written: {reason}.")
         lines.extend(_passages("Closest passages", answer.hits, titles))
         return "\n".join(lines)
-    lines.append(answer.text)
+    lines.append(_NOT_COVERED_MARK.sub("", answer.text))
     if answer.abstained:
         lines.extend(_passages("Closest passages (not an answer)", answer.hits, titles))
     elif answer.citations:

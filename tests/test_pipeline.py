@@ -170,6 +170,18 @@ def test_a_model_refusal_with_no_words_uses_the_fixed_sentence() -> None:
     assert (answer.abstained, answer.text) == (True, ABSTAIN_FALLBACK)
 
 
+@pytest.mark.parametrize("text", ["abstain", "auton", "No."])
+def test_a_model_refusal_too_short_to_be_a_sentence_uses_the_fixed_sentence(text: str) -> None:
+    # A small model sometimes puts one stray word in the reply; that is not a message to show.
+    answer = service(FakeLLM([reply(text, abstain=True)])).ask(QUESTION)
+    assert (answer.abstained, answer.text) == (True, ABSTAIN_FALLBACK)
+
+
+def test_a_refusal_written_below_the_floor_that_is_too_short_uses_the_fixed_sentence() -> None:
+    answer = service(FakeLLM(["auton"])).ask(OFF_TOPIC)
+    assert (answer.abstained, answer.text) == (True, ABSTAIN_FALLBACK)
+
+
 # --- when the model cannot help ----------------------------------------------------------------
 
 

@@ -80,6 +80,18 @@ class Answer:
     prompt_tokens: int | None = None
 
 
+# A refusal shorter than this cannot be a sentence: a small model sometimes puts one stray word
+# ("abstain") in the reply. The number is a rough guard, not a measured value; a one-line refusal
+# in a script with very short words is replaced by the fixed English sentence, which is safe.
+MIN_REFUSAL_CHARS = 10
+
+
+def _refusal(text: str) -> str:
+    """The model's refusal message, or the fixed sentence when it is not a sentence."""
+    text = text.strip()
+    return text if len(text) >= MIN_REFUSAL_CHARS else ABSTAIN_FALLBACK
+
+
 class RAGService:
     def __init__(
         self,
@@ -158,7 +170,7 @@ class RAGService:
         except LLMUnavailable:
             text = ""
             warnings.append("model_unavailable")
-        return Answer(text or ABSTAIN_FALLBACK, True, False, warnings, [], hits)
+        return Answer(_refusal(text), True, False, warnings, [], hits)
 
     def _write(self, question: str, hits: list[Hit]) -> Answer:
         # Only the passages that fit the model's window are sent, so [Cn] counts those.
@@ -177,7 +189,7 @@ class RAGService:
         if prompt_tokens is not None and prompt_tokens + ANSWER_TOKENS > self.context_tokens:
             warnings.append("prompt_near_window_limit")
         if reply.abstain:
-            text = reply.answer or ABSTAIN_FALLBACK
+            text = _refusal(reply.answer)
             return Answer(text, True, False, warnings, [], hits, {}, prompt_chars, prompt_tokens)
         warnings = [*check_answer(reply.answer, sent, self.documents), *warnings]
         citations = [
