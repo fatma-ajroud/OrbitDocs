@@ -232,7 +232,7 @@ Around the package:
 | [`tests/`](tests) | The Python tests. [`tests/web/`](tests/web) holds the JavaScript ones |
 | [`scripts/smoke.py`](scripts/smoke.py) | Eight example questions through the real models, to read |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | CI: lint, types and tests on Python 3.11 and 3.13, and the JavaScript tests |
-| [`docs/`](docs) | The design notes and the images used in this README |
+| [`docs/`](docs) | The design notes, and the images used in them and in this README |
 
 ## The documents
 

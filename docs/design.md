@@ -94,27 +94,9 @@ the browser stays plain JavaScript.
 
 ## 5. Architecture
 
-```mermaid
-flowchart LR
-  subgraph Build["orbitdocs build (once)"]
-    PDF[8 PDFs] --> X[Extract text, tables, page numbers]
-    X --> C[Chunk]
-    C --> E[Embed: BGE-M3]
-    E --> Q[(Qdrant, local folder)]
-  end
-  subgraph Ask["Each question"]
-    U[Question in any language] --> QE[Embed question]
-    QE --> S[Search top 20]
-    Q --> S
-    S --> R[Rerank: bge-reranker-v2-m3, keep 5]
-    R --> G{Best score above floor?}
-    G -- no --> N[Abstain, in the question's language]
-    G -- yes --> A[Local model writes answer with C1.. markers]
-    A --> K[Check markers and numbers]
-    K --> O[Answer + page citations]
-    O --> P[Open page preview with highlight]
-  end
-```
+<p align="center">
+  <img src="media/architecture.svg" alt="OrbitDocs architecture. Once, orbitdocs build extracts text, tables and page numbers from the 8 PDFs, chunks them, embeds the chunks with BGE-M3 and stores them in a local Qdrant index. For each question in any language, the question is embedded with BGE-M3, the index returns the top 20 passages, and bge-reranker-v2-m3 reranks them and keeps 5. If the best score is not above the evidence floor, the program abstains in the language of the question. Otherwise a local model writes an answer with C1 style markers, the markers and numbers are checked, the answer is shown with page citations, and the page preview opens with the passage highlighted." width="900">
+</p>
 
 Language is handled at the edges only: the knowledge base is English, the multilingual embedder
 maps a question in any language it supports into the same space, and the model is told to answer
