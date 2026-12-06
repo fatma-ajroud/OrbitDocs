@@ -89,20 +89,9 @@ orbitdocs search "deployment switch"                                        # pa
 
 ## How it works
 
-```mermaid
-flowchart LR
-  subgraph Build["Once: orbitdocs build"]
-    direction LR
-    PDF["8 PDFs"] --> I["Read and split<br/>text, tables, pages"] --> E["Embed<br/>BGE-M3"] --> Q[("Index<br/>Qdrant")]
-  end
-  subgraph Ask["Each question"]
-    direction LR
-    U["Question<br/>any language"] --> S["Search<br/>top 20"] --> R["Rerank<br/>keep 5"] --> G{"Enough<br/>evidence?"}
-    G -- no --> N["Refuse, list the<br/>closest passages"]
-    G -- yes --> A["Local model writes<br/>the answer"] --> K["Check markers<br/>and numbers"] --> O["Answer with citations<br/>and highlighted page"]
-  end
-  Q --> S
-```
+<p align="center">
+  <img src="docs/media/how-it-works.svg" alt="How OrbitDocs works. Once, orbitdocs build reads the 8 PDFs, splits them, embeds the passages with BGE-M3 and stores them in a Qdrant index. For each question it searches 20 passages, reranks them and keeps 5. If the evidence is not enough it refuses and lists the closest passages. Otherwise a local model writes the answer, the answer is checked for markers and numbers, and it is shown with page citations and the highlighted PDF page." width="860">
+</p>
 
 Each stage is there to solve one specific problem:
 
