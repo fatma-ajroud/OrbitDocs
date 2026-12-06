@@ -210,21 +210,29 @@ The source is about 3,100 lines of Python and 1,700 lines of plain JavaScript (n
 
 ## Project layout
 
-```
-config/corpus.toml     the eight documents: title, file, source URL, pages to skip
-src/orbitdocs/
-  ingest/              read the PDFs, split them into passages, write a report
-  embed.py, store.py   BGE-M3 embeddings, the Qdrant index
-  retrieve.py          search, rerank, evidence floor
-  generate/            prompt, model client, answer checks
-  highlight.py         render a page, locate a passage on it
-  pipeline.py          one question from start to finish (used by the CLI, the API and the tests)
-  api.py, cli.py       the web API and the command line
-web/                   the start page and the ask page (plain HTML, CSS and JavaScript modules)
-scripts/smoke.py        eight example questions through the real models, to read
-tests/                 Python tests, and tests/web for the JavaScript
-docs/                  design notes and the images used in this README
-```
+The program is the `src/orbitdocs/` package, with one module per stage of the pipeline:
+
+| Module | What it does |
+| --- | --- |
+| [`ingest/`](src/orbitdocs/ingest) | Reads the PDFs, splits them into passages, and writes a report on both |
+| [`embed.py`](src/orbitdocs/embed.py), [`store.py`](src/orbitdocs/store.py) | BGE-M3 embeddings and the Qdrant index |
+| [`retrieve.py`](src/orbitdocs/retrieve.py) | Vector search, then reranking and the evidence floor |
+| [`generate/`](src/orbitdocs/generate) | The prompt, the call to the local model, and the answer checks |
+| [`pipeline.py`](src/orbitdocs/pipeline.py) | Puts the stages together, from a question to a checked answer. The CLI, the API and the tests all use it |
+| [`highlight.py`](src/orbitdocs/highlight.py) | Page pictures, and the rectangle of a passage on its page |
+| [`api.py`](src/orbitdocs/api.py), [`cli.py`](src/orbitdocs/cli.py) | The web API and the `orbitdocs` command line |
+| [`corpus.py`](src/orbitdocs/corpus.py), [`settings.py`](src/orbitdocs/settings.py), [`types.py`](src/orbitdocs/types.py), [`doctor.py`](src/orbitdocs/doctor.py) | The document list, the `ORBITDOCS_*` settings, the shared data types, and the `orbitdocs doctor` checks |
+
+Around the package:
+
+| Path | What it holds |
+| --- | --- |
+| [`web/`](web) | The start page and the ask page: plain HTML, CSS and JavaScript modules, with no build step |
+| [`config/corpus.toml`](config/corpus.toml) | The eight documents: title, file name, source URL, pages to skip |
+| [`tests/`](tests) | The Python tests. [`tests/web/`](tests/web) holds the JavaScript ones |
+| [`scripts/smoke.py`](scripts/smoke.py) | Eight example questions through the real models, to read |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | CI: lint, types and tests on Python 3.11 and 3.13, and the JavaScript tests |
+| [`docs/`](docs) | The design notes and the images used in this README |
 
 ## The documents
 
